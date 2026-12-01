@@ -9,7 +9,7 @@ import { isDebt, type Account, type Category, type ParseRule, type TxSource, typ
 export type IngestPayload =
   | { kind: "wallet"; amount: unknown; merchant?: string; card?: string; name?: string; date?: string }
   | { kind: "sms" | "notification"; text: string; sender?: string; title?: string; date?: string }
-  | { kind: "quick"; amount: unknown; description?: string; account?: string; type?: "expense" | "income" };
+  | { kind: "quick"; amount: unknown; description?: string; account?: string; type?: "expense" | "income"; date?: string };
 
 export interface IngestResult {
   ok: boolean;
