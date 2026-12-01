@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* Modo oscuro por clase (next-themes pone .dark en <html>) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ───────────── Tokens de marca Pila ─────────────
+   Todos los componentes usan estos tokens (bg-surface, text-muted…),
+   nunca colores sueltos, para que claro/oscuro funcione solo. */
+:root {
+  --bg: #f4f6f3;
+  --surface: #ffffff;
+  --surface-2: #eef1ec;
+  --text: #0f1a14;
+  --muted: #5b665f;
+  --border: #e2e7e1;
+  --brand: #c6f24e;
+  --brand-ink: #0f1a14;
+  --brand-text: #3e6b00;
+  --hero: #0f1a14;
+  --hero-text: #f4f8ef;
+  --income: #15803d;
+  --expense: #dc3c41;
+  --debt: #c2710c;
+  --info: #2563eb;
+  --chart-1: #9ccc2e;
+  --chart-2: #2f6f4f;
+  --chart-3: #f2a33a;
+  --chart-4: #4f7cff;
+  --chart-5: #e5484d;
+  --chart-6: #8e6cd8;
+  --chart-7: #2bb5a8;
+  --chart-8: #9aa59f;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0a0f0c;
+  --surface: #121a15;
+  --surface-2: #1a241e;
+  --text: #eef3ee;
+  --muted: #94a39a;
+  --border: #24312a;
+  --brand: #c6f24e;
+  --brand-ink: #0f1a14;
+  --brand-text: #c6f24e;
+  --hero: #18241c;
+  --hero-text: #f4f8ef;
+  --income: #3dd68c;
+  --expense: #ff6369;
+  --debt: #ffb224;
+  --info: #70a1ff;
+  --chart-1: #c6f24e;
+  --chart-2: #5fbf8f;
+  --chart-3: #ffb224;
+  --chart-4: #70a1ff;
+  --chart-5: #ff6369;
+  --chart-6: #b49cff;
+  --chart-7: #4fd1c5;
+  --chart-8: #6f7c75;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-text: var(--brand-text);
+  --color-hero: var(--hero);
+  --color-hero-text: var(--hero-text);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-debt: var(--debt);
+  --color-info: var(--info);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --radius-card: 1.25rem;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-feature-settings: "tnum" 1, "cv11" 1;
+  min-height: 100dvh;
+}
+
+/* Espacio para la barra inferior y el "notch"/home indicator del iPhone */
+.pb-safe {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 6rem);
+}
+.bottom-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (min-width: 1024px) {
+  .pb-safe {
+    padding-bottom: 2.5rem;
+  }
+}
+
+/* Inputs numéricos sin flechas */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Recharts: tooltips con tokens */
+.recharts-default-tooltip {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  color: var(--text) !important;
+}
