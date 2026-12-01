@@ -110,7 +110,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
 
   const category_id = guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, type === "income" ? "income" : "expense");
 
-  const row = {
+  // Record<string, unknown> para poder agregar wallet_card sin que el tipado de Supabase lo rechace.
+  const row: Record<string, unknown> = {
     user_id: userId,
     type,
     amount,
@@ -124,11 +125,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     needs_review: !confident || !category_id,
   };
   // Con la migración 0003 guardamos también el nombre de la tarjeta de Wallet.
-  let { data, error } = await db
-    .from("transactions")
-    .insert(walletCard ? { ...row, wallet_card: walletCard } : row)
-    .select("id")
-    .single();
+  const withCard: Record<string, unknown> = walletCard ? { ...row, wallet_card: walletCard } : row;
+  let { data, error } = await db.from("transactions").insert(withCard).select("id").single();
   if (error && walletCard) {
     ({ data, error } = await db.from("transactions").insert(row).select("id").single());
   }

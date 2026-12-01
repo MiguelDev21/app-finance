@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, CreditCard, LogOut, MessageSquareText, Smartphone } from "lucide-react";
+import { ChevronRight, CreditCard, LayoutGrid, LogOut, MessageSquareText, Smartphone } from "lucide-react";
 import { setInstitutionPriority } from "@/app/actions/accounts";
 import { InstitutionBadge } from "@/components/icon";
 import { ThemeToggle } from "@/components/theme";
@@ -54,6 +54,7 @@ export default async function Ajustes() {
               text={unlinked > 0 ? t.walletCards.pending(unlinked) : s.walletCardsSub}
               highlight={unlinked > 0}
             />
+            <NavRow href="/ajustes/widget" Icon={LayoutGrid} title={s.widget} text={s.widgetSub} />
             <NavRow href="/ajustes/reglas" Icon={MessageSquareText} title={s.rules} text={s.rulesSub} />
           </Card>
         </div>
