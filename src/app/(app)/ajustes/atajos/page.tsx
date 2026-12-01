@@ -22,22 +22,22 @@ export default async function Atajos() {
     <div className="space-y-5">
       <PageHeader title="Atajos del iPhone" subtitle="Para que tus pagos se registren solos" />
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader title="1. Tu token personal" subtitle="Es la llave que conecta tus atajos con tu cuenta. No lo compartas." />
           <NewTokenForm />
           {tokens && tokens.length > 0 && (
             <ul className="mt-4 divide-y divide-border">
               {tokens.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 py-3">
-                  <KeyRound className="size-5 text-muted" />
+                <li key={t.id} className="flex min-w-0 items-center gap-3 py-3">
+                  <KeyRound className="size-5 shrink-0 text-muted" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{t.name}</p>
-                    <p className="text-xs text-muted">
+                    <p className="truncate font-semibold">{t.name}</p>
+                    <p className="truncate text-xs text-muted">
                       {t.prefix}… · {t.last_used_at ? `usado ${formatDateTime(t.last_used_at)}` : "sin usar"}
                     </p>
                   </div>
-                  <form action={revokeApiToken}>
+                  <form action={revokeApiToken} className="shrink-0">
                     <input type="hidden" name="id" value={t.id} />
                     <Button size="sm" variant="ghost" className="text-expense">Revocar</Button>
                   </form>
@@ -49,10 +49,18 @@ export default async function Atajos() {
         <Card>
           <CardHeader title="2. La dirección de tu Pila" subtitle="Va en la acción “Obtener contenido de URL”" />
           <CopyField value={endpoint} />
-          <p className="mt-3 text-sm text-muted">
-            Método <b className="text-text">POST</b> · Encabezado <b className="text-text">Authorization</b> con valor{" "}
-            <code className="rounded bg-surface-2 px-1">Bearer TU_TOKEN</code> · Cuerpo <b className="text-text">JSON</b>.
-          </p>
+          <ul className="mt-3 space-y-1.5 text-sm text-muted">
+            <li>
+              Método: <b className="text-text">POST</b>
+            </li>
+            <li className="break-words">
+              Encabezado: <b className="text-text">Authorization</b> ={" "}
+              <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[13px]">Bearer TU_TOKEN</code>
+            </li>
+            <li>
+              Cuerpo de la solicitud: <b className="text-text">JSON</b>
+            </li>
+          </ul>
         </Card>
       </div>
 
@@ -139,35 +147,29 @@ function Guide({
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-bold">{title}</h2>
+        <h2 className="text-base font-bold sm:text-lg">{title}</h2>
         <Badge tone="brand">{badge}</Badge>
       </div>
       <ol className="space-y-2 text-sm">
         {steps.map((s, i) => (
           <li key={i} className="flex gap-3">
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-bold">{i + 1}</span>
-            <span className="pt-0.5">{s}</span>
+            <span className="min-w-0 break-words pt-0.5">{s}</span>
           </li>
         ))}
       </ol>
-      <div className="mt-3 overflow-hidden rounded-2xl border border-border">
-        <table className="w-full text-sm">
-          <thead className="bg-surface-2 text-left text-xs uppercase tracking-wide text-muted">
-            <tr>
-              <th className="px-4 py-2">Clave</th>
-              <th className="px-4 py-2">Valor</th>
-            </tr>
-          </thead>
-          <tbody>
-            {fields.map(([k, v]) => (
-              <tr key={k} className="border-t border-border">
-                <td className="px-4 py-2 font-mono font-semibold">{k}</td>
-                <td className="px-4 py-2">{v}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <dl className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border">
+        <div className="hidden bg-surface-2 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted sm:grid sm:grid-cols-[9rem_1fr]">
+          <span>Clave</span>
+          <span>Valor</span>
+        </div>
+        {fields.map(([k, v]) => (
+          <div key={k} className="grid gap-0.5 px-4 py-2.5 text-sm sm:grid-cols-[9rem_1fr] sm:gap-3">
+            <dt className="font-mono font-semibold">{k}</dt>
+            <dd className="min-w-0 break-words text-muted sm:text-text">{v}</dd>
+          </div>
+        ))}
+      </dl>
       <p className="mt-3 text-sm text-muted">{after}</p>
     </Card>
   );

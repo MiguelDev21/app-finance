@@ -6,28 +6,31 @@ import { createApiToken } from "@/app/actions/settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 
+/** Texto largo (URL o token) que se parte en varias líneas en el celular y se copia con un toque. */
 export function CopyField({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* el usuario puede seleccionar y copiar a mano */
+    }
+  };
+
   return (
-    <div className="flex gap-2">
-      <code className="flex h-12 min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap rounded-2xl bg-surface-2 px-4 text-sm">
+    <div className="flex w-full min-w-0 items-stretch gap-2">
+      <code className="min-w-0 flex-1 select-all break-all rounded-2xl bg-surface-2 px-4 py-3 font-mono text-[13px] leading-relaxed">
         {value}
       </code>
       <Button
         type="button"
         variant="outline"
-        size="icon"
-        className="size-12 rounded-2xl"
+        onClick={copy}
         aria-label="Copiar"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          } catch {
-            /* el usuario puede copiar a mano */
-          }
-        }}
+        className="h-auto min-h-12 w-12 shrink-0 rounded-2xl px-0"
       >
         {copied ? <Check className="size-5 text-income" /> : <Copy className="size-5" />}
       </Button>
@@ -46,11 +49,13 @@ export function NewTokenForm() {
     );
   }
   return (
-    <form action={action} className="flex gap-2">
-      <Input name="name" placeholder="Nombre (ej. Mi iPhone)" className="flex-1" />
-      <Button type="submit" variant="brand" className="h-12" disabled={pending}>
-        Crear token
-      </Button>
+    <form action={action} className="space-y-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input name="name" placeholder="Nombre (ej. Mi iPhone)" className="min-w-0 sm:flex-1" />
+        <Button type="submit" variant="brand" size="lg" className="w-full shrink-0 sm:w-auto" disabled={pending}>
+          {pending ? "Creando…" : "Crear token"}
+        </Button>
+      </div>
       {state?.error && <p className="text-sm text-expense">{state.error}</p>}
     </form>
   );

@@ -148,7 +148,7 @@ npm run dev                  # → http://localhost:3000
 3. Activa **Google** en *Authentication → Providers*. Es opcional: el enlace por correo funciona sin configurar nada.
 4. Despliega en **[Vercel](https://vercel.com)** con las mismas variables.
 
-📖 La guía completa, con capturas de dónde está cada cosa, está en **[docs/SETUP.md](docs/SETUP.md)**.
+📖 La guía completa, paso a paso, está en **[docs/SETUP.md](docs/SETUP.md)**.
 
 ### 🔑 Variables de entorno
 
