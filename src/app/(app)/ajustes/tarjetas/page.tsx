@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { CreditCard, Info, Wallet } from "lucide-react";
+import { ChevronLeft, CreditCard, Info, Smartphone, Wallet } from "lucide-react";
+import { Rich } from "@/i18n/rich";
 import { unlinkWalletCard } from "@/app/actions/accounts";
 import { buttonClass } from "@/components/ui/button";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/card";
+import { Badge, Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 import { loadCore, loadWalletCards } from "@/lib/data";
 import { formatDateTime } from "@/lib/dates";
@@ -24,6 +25,9 @@ export default async function TarjetasWallet() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <Link href="/ajustes" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-text">
+        <ChevronLeft className="size-4" /> {t.settings.title}
+      </Link>
       <PageHeader title={w.title} subtitle={w.subtitle} />
 
       <div className="flex gap-2.5 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">
@@ -32,15 +36,24 @@ export default async function TarjetasWallet() {
       </div>
 
       {cards.length === 0 && (
-        <EmptyState
-          title={w.title}
-          text={w.empty}
-          action={
-            <Link href="/ajustes/atajos" className={buttonClass("brand")}>
-              {t.home.setupShortcuts}
-            </Link>
-          }
-        />
+        <Card className="space-y-4">
+          <CardHeader title={w.howTitle} subtitle={w.empty} />
+          <ol className="space-y-3">
+            {w.how.map((step, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-extrabold text-brand-ink">
+                  {i + 1}
+                </span>
+                <p className="min-w-0 pt-0.5 text-[15px] leading-relaxed">
+                  <Rich text={step} />
+                </p>
+              </li>
+            ))}
+          </ol>
+          <Link href="/ajustes/atajos/apple-pay" className={buttonClass("brand", "md", "w-full sm:w-auto")}>
+            <Smartphone className="size-4" /> {w.setup}
+          </Link>
+        </Card>
       )}
 
       {pending.map((c) => (

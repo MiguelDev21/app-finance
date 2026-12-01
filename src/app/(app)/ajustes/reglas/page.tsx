@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { Trash2 } from "lucide-react";
 import { deleteRule } from "@/app/actions/settings";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui/card";
@@ -19,6 +21,9 @@ export default async function Reglas() {
 
   return (
     <div className="space-y-5">
+      <Link href="/ajustes" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-text">
+        <ChevronLeft className="size-4" /> {t.settings.title}
+      </Link>
       <PageHeader
         title={r_.title}
         subtitle={r_.subtitle}

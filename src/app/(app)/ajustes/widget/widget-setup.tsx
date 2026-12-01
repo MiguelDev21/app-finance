@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useCallback, useState } from "react";
 import { Check, Copy, Download, Lightbulb } from "lucide-react";
-import { createApiToken } from "@/app/actions/settings";
+import { MyCodeCard } from "@/components/my-code";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/i18n/client";
@@ -29,9 +29,9 @@ function Step({ n, done, children }: { n: number; done?: boolean; children: Reac
 export function WidgetSetup({ site }: { site: string }) {
   const { t } = useT();
   const w = t.widget;
-  const [state, action, pending] = useActionState(createApiToken, null);
+  const [token, setTokenState] = useState<string | null>(null);
+  const setToken = useCallback((v: string) => setTokenState(v), []);
   const [copied, setCopied] = useState(false);
-  const token = state?.token;
   const script = token ? widgetScript(site, token, w.error) : "";
 
   const copy = async () => {
@@ -93,15 +93,7 @@ export function WidgetSetup({ site }: { site: string }) {
             <p>
               <Rich text={w.s2} />
             </p>
-            {!token && (
-              <form action={action}>
-                <input type="hidden" name="name" value="Widget" />
-                <Button type="submit" variant="brand" size="lg" className="w-full sm:w-auto" disabled={pending}>
-                  {pending ? t.shortcuts.s1.creating : t.shortcuts.s1.create}
-                </Button>
-                {state?.error && <p className="mt-2 text-sm text-expense">{state.error}</p>}
-              </form>
-            )}
+            <MyCodeCard onCode={setToken} compact />
           </Step>
 
           <Step n={3} done={copied}>

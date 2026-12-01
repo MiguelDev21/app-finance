@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/data";
@@ -14,6 +16,9 @@ export default async function Notificaciones() {
   const prefs = await notifyPrefs(supabase, user.id);
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <Link href="/ajustes" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-text">
+        <ChevronLeft className="size-4" /> {t.settings.title}
+      </Link>
       <PageHeader title={t.push.title} subtitle={t.push.sub} />
       <Card>
         <PushSetup publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} serverReady={pushConfigured()} />

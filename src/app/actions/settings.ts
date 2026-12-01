@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/data";
 import { int, money, str, type ActionState } from "@/lib/form";
 import { formatCOP } from "@/lib/money";
 import { parseMessage } from "@/lib/parsers";
-import { generateToken } from "@/lib/tokens";
+import { decryptToken, generateToken } from "@/lib/tokens";
 import type { ParseRule, TxType } from "@/lib/types";
 import { getT } from "@/i18n/server";
 
@@ -25,21 +25,63 @@ export async function updateProfile(_: ActionState, fd: FormData): Promise<Actio
   return { ok: true, message: (await getT()).t.common.saved };
 }
 
-/** Crea un token para Atajos. El valor completo solo se devuelve aquí, una vez. */
+export type MyCode = { token: string | null; legacy: boolean; error?: string };
+
+/**
+ * Tu código de conexión (uno solo para todos los atajos y el widget).
+ *  • token: el código para copiar, si se puede mostrar.
+ *  • legacy: tienes un código activo creado antes de la migración 0006 (no se puede mostrar).
+ */
+export async function getMyCode(): Promise<MyCode> {
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("api_tokens")
+    .select("*")
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false });
+  const rows = (data ?? []) as { token_enc?: string | null }[];
+  for (const r of rows) {
+    const token = decryptToken(r.token_enc);
+    if (token) return { token, legacy: false };
+  }
+  return { token: null, legacy: rows.length > 0 };
+}
+
+/** Devuelve tu código si ya existe; si no, crea uno. Nunca crea duplicados. */
+export async function ensureMyCode(): Promise<MyCode> {
+  const current = await getMyCode();
+  if (current.token) return current;
+  return createCode();
+}
+
+/** Crea un código nuevo y revoca los anteriores (los atajos viejos dejan de funcionar). */
+export async function rotateMyCode(): Promise<MyCode> {
+  const { supabase } = await requireUser();
+  await supabase.from("api_tokens").update({ revoked_at: new Date().toISOString() }).is("revoked_at", null);
+  const r = await createCode();
+  revalidatePath("/ajustes/atajos");
+  return r;
+}
+
+async function createCode(): Promise<MyCode> {
+  const { supabase, user } = await requireUser();
+  const { token, hash, prefix, enc } = generateToken();
+  const row = { user_id: user.id, name: "Pila", token_hash: hash, prefix };
+  // Con la migración 0006 se guarda cifrado para poder mostrarlo; sin ella, solo el hash.
+  let { error } = await supabase.from("api_tokens").insert({ ...row, token_enc: enc });
+  if (error) ({ error } = await supabase.from("api_tokens").insert(row));
+  if (error) return { token: null, legacy: false, error: error.message };
+  revalidatePath("/ajustes/atajos");
+  return { token, legacy: false };
+}
+
+/** Compatibilidad con pantallas anteriores (formulario "Crear código"). */
 export async function createApiToken(
   _: { token?: string; error?: string } | null,
-  fd: FormData,
+  _fd: FormData,
 ): Promise<{ token?: string; error?: string }> {
-  const { supabase, user } = await requireUser();
-  const { count } = await supabase.from("api_tokens").select("id", { count: "exact", head: true }).is("revoked_at", null);
-  if ((count ?? 0) >= 5) return { error: (await getT()).t.tokens.max };
-  const { token, hash, prefix } = generateToken();
-  const { error } = await supabase
-    .from("api_tokens")
-    .insert({ user_id: user.id, name: str(fd, "name") ?? "iPhone", token_hash: hash, prefix });
-  if (error) return { error: error.message };
-  revalidatePath("/ajustes/atajos");
-  return { token };
+  const r = await ensureMyCode();
+  return r.token ? { token: r.token } : { error: r.error ?? (await getT()).t.common.error };
 }
 
 export async function revokeApiToken(fd: FormData) {

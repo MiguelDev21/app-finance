@@ -1,32 +1,46 @@
-import { Download, KeyRound } from "lucide-react";
-import { buttonClass } from "@/components/ui/button";
-import { Rich } from "@/i18n/rich";
+import Link from "next/link";
+import { Bell, ChevronRight, CreditCard, Download, KeyRound, Mic, Smartphone, MessageSquare, WifiOff } from "lucide-react";
 import { revokeApiToken } from "@/app/actions/settings";
-import { Button } from "@/components/ui/button";
-import { Card, CardHeader, PageHeader } from "@/components/ui/card";
+import { Button, buttonClass } from "@/components/ui/button";
+import { Badge, Card, CardHeader, PageHeader } from "@/components/ui/card";
+import { Rich } from "@/i18n/rich";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/data";
 import { formatDateTime } from "@/lib/dates";
-import { AtajosWizard, ExtraGuide } from "./wizard";
+import { MyCodeCard } from "@/components/my-code";
 
 export async function generateMetadata() {
   const { t } = await getT();
   return { title: t.shortcuts.title };
 }
 
+type Item = { href: string; key: "wallet" | "siri" | "offline" | "sms" | "avisos" | "cards"; Icon: typeof Mic; source?: string; recommended?: boolean };
+
+const ITEMS: Item[] = [
+  { href: "/ajustes/atajos/apple-pay", key: "wallet", Icon: Smartphone, source: "wallet", recommended: true },
+  { href: "/ajustes/atajos/siri", key: "siri", Icon: Mic, source: "siri" },
+  { href: "/ajustes/atajos/sin-conexion", key: "offline", Icon: WifiOff },
+  { href: "/ajustes/atajos/sms", key: "sms", Icon: MessageSquare, source: "sms" },
+  { href: "/ajustes/atajos/avisos", key: "avisos", Icon: Bell, source: "notification" },
+  { href: "/ajustes/tarjetas", key: "cards", Icon: CreditCard },
+];
+
 export default async function Atajos() {
   const [{ supabase }, { t, lang }] = await Promise.all([requireUser(), getT()]);
-  const { data: tokens } = await supabase
-    .from("api_tokens")
-    .select("id, name, prefix, last_used_at, created_at")
-    .is("revoked_at", null)
-    .order("created_at", { ascending: false });
-
   const sc = t.shortcuts;
-  const x = sc.extra;
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://tu-app.vercel.app").replace(/\/$/, "");
-  const endpoint = `${site}/api/v1/ingest`;
-  // Enlaces de iCloud de los atajos ya armados (ver docs/ATAJOS.md). Solo se muestran los configurados.
+  const h = sc.hub;
+
+  // Último registro por tipo de atajo, para mostrar si ya funciona
+  const sources = ["wallet", "siri", "sms", "notification"];
+  const [{ data: tokens }, ...lasts] = await Promise.all([
+    supabase.from("api_tokens").select("id, name, prefix, last_used_at, created_at").is("revoked_at", null).order("created_at", { ascending: false }),
+    ...sources.map((src) =>
+      supabase.from("transactions").select("created_at").eq("source", src).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    ),
+  ]);
+  const lastBySource = Object.fromEntries(sources.map((src, i) => [src, (lasts[i]?.data as { created_at?: string } | null)?.created_at ?? null]));
+
+  // Atajos publicados con enlace de iCloud (ver docs/ATAJOS.md)
   type ReadyKey = keyof typeof sc.ready;
   const pairs: [ReadyKey, string | undefined][] = [
     ["wallet", process.env.NEXT_PUBLIC_SHORTCUT_WALLET_URL],
@@ -35,11 +49,15 @@ export default async function Atajos() {
     ["flush", process.env.NEXT_PUBLIC_SHORTCUT_FLUSH_URL],
   ];
   const ready = pairs.filter((p): p is [ReadyKey, string] => !!p[1]);
-  const tokenField = { k: "token", how: x.sameToken };
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <PageHeader title={sc.heading} subtitle={sc.subtitle} />
+      <PageHeader title={sc.title} subtitle={h.intro} />
+
+      <Card>
+        <CardHeader title={sc.code.title} subtitle={sc.code.sub} />
+        <MyCodeCard />
+      </Card>
 
       {ready.length > 0 && (
         <Card className="space-y-3 border-brand">
@@ -63,71 +81,44 @@ export default async function Atajos() {
         </Card>
       )}
 
-      <AtajosWizard endpoint={endpoint} />
-
-      <section className="space-y-3 pt-2">
-        <ExtraGuide
-          title={t.inbox.offlineTitle}
-          badge={t.inbox.offlineBadge}
-          intro={t.inbox.offlineIntro}
-          steps={t.inbox.offlineSteps}
-          fields={[tokenField, { k: "batch", how: t.inbox.offlineTip }]}
-          fieldsAt={5}
-        />
-        <ExtraGuide
-          title={t.inbox.flushTitle}
-          badge={t.inbox.offlineBadge}
-          intro={t.inbox.flushIntro}
-          steps={t.inbox.flushSteps}
-          fields={[]}
-        />
+      <section className="space-y-2">
+        <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-muted">{h.guides}</h2>
+        <Card className="p-2">
+          <ul className="divide-y divide-border">
+            {ITEMS.map(({ href, key, Icon, source, recommended }) => {
+              const last = source ? lastBySource[source] : null;
+              return (
+                <li key={key}>
+                  <Link href={href} className="flex items-center gap-3 rounded-2xl p-3 hover:bg-surface-2">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand text-brand-ink">
+                      <Icon className="size-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2 font-bold">
+                        {h.items[key].title}
+                        {recommended && <Badge tone="brand">{h.recommended}</Badge>}
+                      </span>
+                      <span className="block text-sm text-muted">{h.items[key].desc}</span>
+                      {source && (
+                        <span className={`mt-0.5 block text-xs font-semibold ${last ? "text-income" : "text-muted"}`}>
+                          {last ? h.last(formatDateTime(last, lang)) : h.never}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronRight className="size-5 shrink-0 text-muted" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
       </section>
 
-      <section className="space-y-3 pt-4">
-        <h2 className="text-lg font-bold">{x.title}</h2>
-        <p className="text-sm text-muted">{x.sub}</p>
-
-        <ExtraGuide
-          title={x.sms.title}
-          badge={x.sms.badge}
-          intro={x.sms.intro}
-          steps={x.sms.steps}
-          fields={[
-            tokenField,
-            { k: "kind", how: x.word, value: "sms" },
-            { k: "text", how: x.sms.text },
-            { k: "sender", how: x.sms.sender },
-          ]}
-        />
-        <ExtraGuide
-          title={x.notif.title}
-          badge={x.notif.badge}
-          intro={x.notif.intro}
-          steps={x.notif.steps}
-          fields={[
-            tokenField,
-            { k: "kind", how: x.word, value: "notification" },
-            { k: "title", how: x.notif.title2 },
-            { k: "text", how: x.notif.body },
-          ]}
-        />
-        <ExtraGuide
-          title={x.siri.title}
-          badge={x.siri.badge}
-          intro={x.siri.intro}
-          steps={x.siri.steps}
-          fields={[
-            tokenField,
-            { k: "kind", how: x.word, value: "quick" },
-            { k: "text", how: x.siri.text },
-          ]}
-          fieldsAt={2}
-        />
-      </section>
-
-      {tokens && tokens.length > 0 && (
-        <Card>
-          <CardHeader title={sc.active} subtitle={sc.activeSub} />
+      <Card>
+        <CardHeader title={sc.active} subtitle={sc.activeSub} />
+        {!tokens || tokens.length === 0 ? (
+          <p className="text-sm text-muted">{h.codeSub}</p>
+        ) : (
           <ul className="divide-y divide-border">
             {tokens.map((tk) => (
               <li key={tk.id} className="flex min-w-0 items-center gap-3 py-3">
@@ -147,8 +138,8 @@ export default async function Atajos() {
               </li>
             ))}
           </ul>
-        </Card>
-      )}
+        )}
+      </Card>
     </div>
   );
 }
