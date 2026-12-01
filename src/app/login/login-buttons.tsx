@@ -5,11 +5,14 @@ import { Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { useT } from "@/i18n/client";
+import { Rich } from "@/i18n/rich";
 
 export function LoginButtons({ next, appleEnabled }: { next?: string; appleEnabled: boolean }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "sent" | "error">("idle");
   const supabase = createClient();
+  const { t } = useT();
 
   const redirectTo = () =>
     `${window.location.origin}/auth/callback?next=${encodeURIComponent(next ?? "/inicio")}`;
@@ -31,31 +34,31 @@ export function LoginButtons({ next, appleEnabled }: { next?: string; appleEnabl
   return (
     <div className="mt-6 space-y-3">
       <Button variant="outline" size="lg" className="w-full" onClick={() => oauth("google")} disabled={status === "loading"}>
-        <GoogleIcon /> Continuar con Google
+        <GoogleIcon /> {t.login.google}
       </Button>
       {appleEnabled && (
         <Button size="lg" className="w-full bg-black text-white hover:bg-black/85 dark:bg-white dark:text-black" onClick={() => oauth("apple")} disabled={status === "loading"}>
-          <AppleIcon /> Continuar con Apple
+          <AppleIcon /> {t.login.apple}
         </Button>
       )}
 
       <div className="flex items-center gap-3 py-2 text-xs text-muted">
-        <span className="h-px flex-1 bg-border" /> o con tu correo <span className="h-px flex-1 bg-border" />
+        <span className="h-px flex-1 bg-border" /> {t.login.orEmail} <span className="h-px flex-1 bg-border" />
       </div>
 
       {status === "sent" ? (
         <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm">
-          Te enviamos un enlace a <b>{email}</b>. Ábrelo desde este mismo dispositivo.
+          <Rich text={t.login.linkSent(email)} />
         </p>
       ) : (
         <form onSubmit={magicLink} className="space-y-3">
-          <Input type="email" required placeholder="tu@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          <Input type="email" required placeholder={t.locale === "en-US" ? "you@email.com" : "tu@correo.com"} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           <Button type="submit" variant="brand" size="lg" className="w-full" disabled={status === "loading"}>
-            <Mail className="size-4" /> Enviarme un enlace
+            <Mail className="size-4" /> {t.login.sendLink}
           </Button>
         </form>
       )}
-      {status === "error" && <p className="text-sm text-expense">Algo falló. Revisa la configuración e intenta de nuevo.</p>}
+      {status === "error" && <p className="text-sm text-expense">{t.login.error}</p>}
     </div>
   );
 }

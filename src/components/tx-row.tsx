@@ -4,6 +4,7 @@ import { CategoryIcon } from "@/components/icon";
 import { formatCOP } from "@/lib/money";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/cn";
+import { catName, getDict, type Lang } from "@/i18n";
 import type { Account, Category, Transaction } from "@/lib/types";
 
 const SOURCE_ICON = { wallet: Smartphone, sms: MessageSquare, notification: MessageSquare, siri: Mic } as const;
@@ -12,11 +13,14 @@ export function TxRow({
   tx,
   accounts,
   categories,
+  lang = "es",
 }: {
   tx: Transaction;
   accounts: Account[];
   categories: Category[];
+  lang?: Lang;
 }) {
+  const t = getDict(lang);
   const cat = categories.find((c) => c.id === tx.category_id);
   const from = accounts.find((a) => a.id === tx.account_id);
   const to = accounts.find((a) => a.id === tx.to_account_id);
@@ -26,8 +30,8 @@ export function TxRow({
     tx.type === "transfer"
       ? `${from?.name ?? "?"} → ${to?.name ?? "?"}`
       : tx.type === "debt_payment"
-        ? `Pago ${to?.name ?? "deuda"}`
-        : (tx.merchant ?? tx.description ?? cat?.name ?? "Movimiento");
+        ? t.tx.paymentOf(to?.name ?? "")
+        : (tx.merchant ?? tx.description ?? (cat ? catName(cat.name, t) : t.tx.movement));
 
   const sign = tx.type === "income" ? "+" : tx.type === "expense" ? "−" : "";
   const tone = tx.type === "income" ? "text-income" : tx.type === "expense" ? "text-text" : "text-muted";
@@ -44,11 +48,12 @@ export function TxRow({
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 truncate font-semibold">
           <span className="truncate">{title}</span>
-          {tx.needs_review && <span className="size-2 shrink-0 rounded-full bg-debt" title="Por revisar" />}
+          {tx.needs_review && <span className="size-2 shrink-0 rounded-full bg-debt" title={t.tx.toReview} />}
         </p>
         <p className="flex items-center gap-1 truncate text-xs text-muted">
           {SourceIcon && <SourceIcon className="size-3 shrink-0" />}
-          {formatDateTime(tx.occurred_at)} · {tx.type === "transfer" ? "Transferencia propia" : tx.type === "debt_payment" ? `desde ${from?.name ?? ""}` : (from?.name ?? "")}
+          {formatDateTime(tx.occurred_at, lang)} ·{" "}
+          {tx.type === "transfer" ? t.tx.ownTransfer : tx.type === "debt_payment" ? t.tx.fromAccount(from?.name ?? "") : (from?.name ?? "")}
         </p>
       </div>
       <span className={cn("shrink-0 font-bold tabular-nums", tone)}>

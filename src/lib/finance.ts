@@ -73,12 +73,20 @@ export interface UpcomingPayment {
 }
 
 /** Próximos pagos: fechas límite de tarjetas y cuotas de Addi/Sistecrédito/créditos. */
-export function upcomingPayments(accounts: Account[], plans: InstallmentPlan[], horizonDays = 45): UpcomingPayment[] {
+export function upcomingPayments(
+  accounts: Account[],
+  plans: InstallmentPlan[],
+  horizonDays = 45,
+  labels: { card: string; installment: (acc: string, n: number, total: number) => string } = {
+    card: "Pago tarjeta",
+    installment: (acc, n, total) => `${acc} · cuota ${n}/${total}`,
+  },
+): UpcomingPayment[] {
   const out: UpcomingPayment[] = [];
   for (const a of accounts) {
     if (a.type === "credit_card" && a.due_day && a.balance > 0) {
       const date = nextDateForDay(a.due_day);
-      out.push({ id: a.id, label: a.name, detail: "Pago tarjeta", amount: a.balance, date, inDays: daysUntil(date), kind: "card" });
+      out.push({ id: a.id, label: a.name, detail: labels.card, amount: a.balance, date, inDays: daysUntil(date), kind: "card" });
     }
   }
   for (const p of plans) {
@@ -88,7 +96,7 @@ export function upcomingPayments(accounts: Account[], plans: InstallmentPlan[], 
     out.push({
       id: p.id,
       label: p.description,
-      detail: `${acc?.name ?? ""} · cuota ${p.installments_paid + 1}/${p.installments_total}`,
+      detail: labels.installment(acc?.name ?? "", p.installments_paid + 1, p.installments_total),
       amount: p.installment_amount,
       date,
       inDays: daysUntil(date),

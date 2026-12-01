@@ -5,20 +5,22 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/data";
 import { money, str, type ActionState } from "@/lib/form";
 import type { TxType } from "@/lib/types";
+import type { Dict } from "@/i18n";
+import { getT } from "@/i18n/server";
 
 const TYPES: TxType[] = ["expense", "income", "transfer", "debt_payment"];
 
-function readTx(fd: FormData) {
+function readTx(fd: FormData, t: Dict) {
   const type = str(fd, "type") as TxType;
-  if (!TYPES.includes(type)) return { error: "Tipo de movimiento inválido" } as const;
+  if (!TYPES.includes(type)) return { error: t.tx.errors.type } as const;
   const amount = money(fd, "amount");
-  if (!amount) return { error: "Escribe un monto mayor a cero" } as const;
+  if (!amount) return { error: t.tx.errors.amount } as const;
   const account_id = str(fd, "account_id");
-  if (!account_id) return { error: "Elige la cuenta" } as const;
+  if (!account_id) return { error: t.tx.errors.account } as const;
   const needsDest = type === "transfer" || type === "debt_payment";
   const to_account_id = needsDest ? str(fd, "to_account_id") : null;
-  if (needsDest && !to_account_id) return { error: "Elige la cuenta destino" } as const;
-  if (needsDest && to_account_id === account_id) return { error: "Origen y destino deben ser distintos" } as const;
+  if (needsDest && !to_account_id) return { error: t.tx.errors.dest } as const;
+  if (needsDest && to_account_id === account_id) return { error: t.tx.errors.same } as const;
   const when = str(fd, "occurred_at");
   return {
     data: {
@@ -38,7 +40,8 @@ function readTx(fd: FormData) {
 
 export async function createTransaction(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
-  const parsed = readTx(fd);
+  const { t } = await getT();
+  const parsed = readTx(fd, t);
   if ("error" in parsed) return { error: parsed.error };
   const { error } = await supabase.from("transactions").insert({ ...parsed.data, user_id: user.id, source: "manual" });
   if (error) return { error: error.message };
@@ -48,9 +51,10 @@ export async function createTransaction(_: ActionState, fd: FormData): Promise<A
 
 export async function updateTransaction(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase } = await requireUser();
+  const { t } = await getT();
   const id = str(fd, "id");
-  const parsed = readTx(fd);
-  if (!id) return { error: "Falta el movimiento" };
+  const parsed = readTx(fd, t);
+  if (!id) return { error: t.tx.errors.missing };
   if ("error" in parsed) return { error: parsed.error };
   const { error } = await supabase
     .from("transactions")

@@ -56,7 +56,7 @@ Con **Atajos del iPhone**, cada pago con **Apple Pay** llega a Pila con el monto
 <td valign="top">
 
 ### 🏦 Tus bancos, a tu manera
-Elige los bancos que usas (**Nequi, Nu, Bancolombia, Falabella…**) y marca cuáles son principales y cuáles de poco uso.
+Elige los bancos que usas (**Nequi, Nu, Bancolombia, Falabella…**) y marca cuáles son principales. Pila **aprende el nombre de tus tarjetas de Apple Wallet** con cada pago y las vinculas con un toque.
 
 </td>
 </tr>
@@ -78,7 +78,7 @@ Cada persona entra con **Google** o con su **correo**, y sus datos son **privado
 
 <div align="center">
 
-🌗 **Modo claro y oscuro** · 📐 **100 % responsive** · 🔒 **Sin contraseñas propias** · 🇨🇴 **Pesos y hora de Colombia**
+🌗 **Modo claro y oscuro** · 🌎 **Español / English** · 📐 **100 % responsive** · 🔒 **Sin contraseñas propias** · 🇨🇴 **Pesos y hora de Colombia**
 
 </div>
 
@@ -144,7 +144,7 @@ npm run dev                  # → http://localhost:3000
 ```
 
 1. Crea un proyecto en **[Supabase](https://supabase.com)**.
-2. Ve a **SQL Editor**, pega [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) y dale **Run**.
+2. Ve a **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql), [`0002_grants.sql`](supabase/migrations/0002_grants.sql) y [`0003_idioma_y_wallet.sql`](supabase/migrations/0003_idioma_y_wallet.sql).
 3. Activa **Google** en *Authentication → Providers*. Es opcional: el enlace por correo funciona sin configurar nada.
 4. Despliega en **[Vercel](https://vercel.com)** con las mismas variables.
 

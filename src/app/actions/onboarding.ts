@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/data";
 import { int, money, str } from "@/lib/form";
 import type { AccountType, Priority } from "@/lib/types";
@@ -16,6 +17,9 @@ const TYPE_BY_KIND: Record<string, AccountType> = {
 
 export async function completeOnboarding(formData: FormData) {
   const { supabase, user } = await requireUser();
+  const { lang } = await getT();
+  const cashName = lang === "en" ? "Cash" : "Efectivo";
+  const debitSuffix = lang === "en" ? " debit" : " débito";
 
   const payMode = str(formData, "pay_mode") ?? "monthly";
   const payDays =
@@ -45,7 +49,7 @@ export async function completeOnboarding(formData: FormData) {
           return {
             user_id: user.id,
             institution_id: i.id,
-            name: type === "bnpl" ? i.name : i.kind === "cash" ? "Efectivo" : `${i.name}${i.id === "falabella" ? " débito" : ""}`,
+            name: type === "bnpl" ? i.name : i.kind === "cash" ? cashName : `${i.name}${i.id === "falabella" ? debitSuffix : ""}`,
             type,
             balance: money(formData, `bal_${i.id}`) ?? 0,
             credit_limit: type === "bnpl" ? money(formData, `limit_${i.id}`) : null,
@@ -71,6 +75,8 @@ export async function completeOnboarding(formData: FormData) {
       onboarded: true,
     })
     .eq("id", user.id);
+  // Aparte: si la migración 0003 aún no se ejecutó, esto falla sin afectar lo demás.
+  await supabase.from("profiles").update({ locale: lang }).eq("id", user.id);
 
   redirect("/inicio");
 }

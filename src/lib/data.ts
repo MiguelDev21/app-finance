@@ -81,3 +81,18 @@ export function numAccount(a: Record<string, unknown>): Account {
 export function numTx(t: Record<string, unknown>): Transaction {
   return { ...(t as unknown as Transaction), amount: Number(t.amount) };
 }
+
+export interface WalletCard {
+  id: string;
+  wallet_name: string;
+  account_id: string | null;
+  tx_count: number;
+  last_seen_at: string;
+}
+
+/** Tarjetas detectadas desde Apple Pay (vacío si la migración 0003 aún no está). */
+export async function loadWalletCards() {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("wallet_cards").select("*").order("last_seen_at", { ascending: false });
+  return (data ?? []) as WalletCard[];
+}

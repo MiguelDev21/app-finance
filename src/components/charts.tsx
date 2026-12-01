@@ -14,18 +14,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useT } from "@/i18n/client";
 import { formatCOP, formatCOPCompact } from "@/lib/money";
 
 const axis = { stroke: "var(--muted)", fontSize: 11, tickLine: false, axisLine: false } as const;
 
 /** Dona de gastos por categoría, con el total al centro. */
 export function SpendingDonut({ data, total }: { data: { name: string; value: number; color: string }[]; total: number }) {
+  const { t } = useT();
   return (
     <div className="relative h-56 w-full">
       <ResponsiveContainer>
         <PieChart>
           <Pie
-            data={data.length ? data : [{ name: "Sin gastos", value: 1, color: "var(--surface-2)" }]}
+            data={data.length ? data : [{ name: t.charts.noExpenses, value: 1, color: "var(--surface-2)" }]}
             dataKey="value"
             nameKey="name"
             innerRadius="68%"
@@ -43,7 +45,7 @@ export function SpendingDonut({ data, total }: { data: { name: string; value: nu
         </PieChart>
       </ResponsiveContainer>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-xs font-medium text-muted">Gastado</span>
+        <span className="text-xs font-medium text-muted">{t.charts.spent}</span>
         <span className="text-xl font-extrabold tabular-nums">{formatCOPCompact(total)}</span>
       </div>
     </div>
@@ -52,6 +54,7 @@ export function SpendingDonut({ data, total }: { data: { name: string; value: nu
 
 /** Acumulado del mes: ingresos vs gastos, día a día. */
 export function MonthFlowChart({ data }: { data: { day: number; gastos: number; ingresos: number }[] }) {
+  const { t } = useT();
   return (
     <div className="h-56 w-full">
       <ResponsiveContainer>
@@ -69,7 +72,10 @@ export function MonthFlowChart({ data }: { data: { day: number; gastos: number; 
           <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
           <XAxis dataKey="day" {...axis} interval="preserveStartEnd" minTickGap={16} />
           <YAxis {...axis} width={52} tickFormatter={(v) => formatCOPCompact(Number(v))} />
-          <Tooltip formatter={(v, n) => [formatCOP(Number(v)), n === "gastos" ? "Gastos" : "Ingresos"]} labelFormatter={(d) => `Día ${d}`} />
+          <Tooltip
+            formatter={(v, n) => [formatCOP(Number(v)), n === "gastos" ? t.charts.expenses : t.charts.income]}
+            labelFormatter={(d) => t.charts.day(d as number)}
+          />
           <Area type="monotone" dataKey="ingresos" stroke="var(--chart-1)" strokeWidth={2.5} fill="url(#gIngresos)" />
           <Area type="monotone" dataKey="gastos" stroke="var(--expense)" strokeWidth={2.5} fill="url(#gGastos)" />
         </AreaChart>

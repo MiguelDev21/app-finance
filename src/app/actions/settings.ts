@@ -7,6 +7,7 @@ import { formatCOP } from "@/lib/money";
 import { parseMessage } from "@/lib/parsers";
 import { generateToken } from "@/lib/tokens";
 import type { ParseRule, TxType } from "@/lib/types";
+import { getT } from "@/i18n/server";
 
 export async function updateProfile(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
@@ -21,7 +22,7 @@ export async function updateProfile(_: ActionState, fd: FormData): Promise<Actio
     .eq("id", user.id);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
-  return { ok: true, message: "Guardado" };
+  return { ok: true, message: (await getT()).t.common.saved };
 }
 
 /** Crea un token para Atajos. El valor completo solo se devuelve aquí, una vez. */
@@ -31,7 +32,7 @@ export async function createApiToken(
 ): Promise<{ token?: string; error?: string }> {
   const { supabase, user } = await requireUser();
   const { count } = await supabase.from("api_tokens").select("id", { count: "exact", head: true }).is("revoked_at", null);
-  if ((count ?? 0) >= 5) return { error: "Máximo 5 tokens activos. Revoca uno antes." };
+  if ((count ?? 0) >= 5) return { error: (await getT()).t.tokens.max };
   const { token, hash, prefix } = generateToken();
   const { error } = await supabase
     .from("api_tokens")
@@ -50,14 +51,15 @@ export async function revokeApiToken(fd: FormData) {
 
 export async function createRule(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
+  const { t } = await getT();
   const pattern = str(fd, "pattern");
   const name = str(fd, "name");
-  if (!pattern || !name) return { error: "Nombre y patrón son obligatorios" };
+  if (!pattern || !name) return { error: t.rules.errors.required };
   try {
     const re = new RegExp(pattern, "i");
-    if (!/\(\?<amount>/.test(re.source)) return { error: "El patrón debe tener un grupo (?<amount>…)" };
+    if (!/\(\?<amount>/.test(re.source)) return { error: t.rules.errors.group };
   } catch {
-    return { error: "El patrón no es una expresión regular válida" };
+    return { error: t.rules.errors.invalid };
   }
   const { error } = await supabase.from("parse_rules").insert({
     user_id: user.id,
@@ -70,7 +72,7 @@ export async function createRule(_: ActionState, fd: FormData): Promise<ActionSt
   });
   if (error) return { error: error.message };
   revalidatePath("/ajustes/reglas");
-  return { ok: true, message: "Regla creada" };
+  return { ok: true, message: t.rules.created };
 }
 
 export async function deleteRule(fd: FormData) {
@@ -83,20 +85,22 @@ export async function deleteRule(fd: FormData) {
 /** Prueba un mensaje sin guardarlo: muestra qué entendería Pila. */
 export async function testMessage(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase } = await requireUser();
+  const { t } = await getT();
+  const r_ = t.rules.result;
   const text = str(fd, "text");
-  if (!text) return { error: "Pega un mensaje" };
+  if (!text) return { error: t.rules.errors.paste };
   const { data } = await supabase.from("parse_rules").select("*").eq("is_active", true);
   const r = parseMessage(text, (data ?? []) as ParseRule[]);
-  if (!r) return { error: "No encontré un monto en ese mensaje. Crea una regla para este formato." };
+  if (!r) return { error: t.rules.errors.noAmount };
   return {
     ok: true,
     message: [
-      `${r.type === "income" ? "Ingreso" : "Gasto"} de ${formatCOP(r.amount)}`,
-      r.merchant ? `Comercio: ${r.merchant}` : "Comercio: no detectado",
-      r.institutionId ? `Entidad: ${r.institutionId}` : "Entidad: no detectada",
-      r.last4 ? `Tarjeta/cuenta: ••${r.last4}` : null,
-      r.ruleId ? "Usó una de tus reglas" : "Usó el lector genérico",
-      r.confidence === "high" ? "Confianza alta" : "Quedaría por revisar",
+      r.type === "income" ? r_.income(formatCOP(r.amount)) : r_.expense(formatCOP(r.amount)),
+      r_.merchant(r.merchant),
+      r_.institution(r.institutionId),
+      r.last4 ? r_.last4(r.last4) : null,
+      r.ruleId ? r_.rule : r_.generic,
+      r.confidence === "high" ? r_.high : r_.low,
     ]
       .filter(Boolean)
       .join("\n"),

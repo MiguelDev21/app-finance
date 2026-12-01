@@ -7,11 +7,17 @@ import { loadBudgets, loadCore, loadMonth } from "@/lib/data";
 import { monthRange } from "@/lib/dates";
 import { byCategory } from "@/lib/finance";
 import { formatCOP, percent } from "@/lib/money";
+import { catName } from "@/i18n";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Presupuestos" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t.budgets.title };
+}
 
 export default async function Presupuestos() {
-  const [{ categories, profile }, txs, budgets] = await Promise.all([loadCore(), loadMonth(), loadBudgets()]);
+  const [{ categories, profile }, txs, budgets, { t }] = await Promise.all([loadCore(), loadMonth(), loadBudgets(), getT()]);
+  const b_ = t.budgets;
   const spent = byCategory(txs, categories);
   const { daysInMonth, today } = monthRange();
   const monthPct = (today / daysInMonth) * 100;
@@ -21,24 +27,24 @@ export default async function Presupuestos() {
 
   return (
     <div>
-      <PageHeader title="Presupuestos" subtitle="Ponle un tope mensual a cada categoría" />
+      <PageHeader title={b_.title} subtitle={b_.subtitle} />
 
       <Card className="mb-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-sm text-muted">Presupuestado</p>
+            <p className="text-sm text-muted">{b_.budgeted}</p>
             <p className="text-2xl font-extrabold tabular-nums">{formatCOP(totalBudget)}</p>
           </div>
           {income > 0 && (
             <p className={`text-sm ${totalBudget > income ? "text-expense" : "text-muted"}`}>
-              {Math.round(percent(totalBudget, income))}% de tu salario ({formatCOP(income)})
+              {b_.ofSalary(Math.round(percent(totalBudget, income)), formatCOP(income))}
             </p>
           )}
         </div>
         <div className="mt-4">
           <Progress value={percent(totalSpentBudgeted, totalBudget)} tone={totalSpentBudgeted > totalBudget ? "expense" : "brand"} />
           <p className="mt-1.5 text-xs text-muted">
-            Llevas {formatCOP(totalSpentBudgeted)} · el mes va en {Math.round(monthPct)}%
+            {b_.progress(formatCOP(totalSpentBudgeted), Math.round(monthPct))}
           </p>
         </div>
       </Card>
@@ -56,15 +62,14 @@ export default async function Presupuestos() {
                 <div className="flex items-center gap-3">
                   <CategoryIcon name={c.icon} color={c.color} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold">{c.name}</p>
+                    <p className="truncate font-bold">{catName(c.name, t)}</p>
                     <p className="text-xs text-muted">
-                      {formatCOP(s)}
-                      {b ? ` de ${formatCOP(b.amount)}` : " gastado"}
+                      {b ? b_.of(formatCOP(s), formatCOP(b.amount)) : b_.spent(formatCOP(s))}
                     </p>
                   </div>
                   {b && (
                     <span className={`text-sm font-bold ${s > b.amount ? "text-expense" : ahead ? "text-debt" : "text-income"}`}>
-                      {s > b.amount ? "Pasado" : ahead ? "Ojo" : "Bien"}
+                      {s > b.amount ? b_.over : ahead ? b_.watch : b_.ok}
                     </span>
                   )}
                 </div>
@@ -77,7 +82,7 @@ export default async function Presupuestos() {
                   <input type="hidden" name="category_id" value={c.id} />
                   <MoneyInput name="amount" defaultValue={b?.amount} className="flex-1" />
                   <Button type="submit" variant="outline">
-                    {b ? "Actualizar" : "Poner tope"}
+                    {b ? b_.update : b_.set}
                   </Button>
                 </form>
               </Card>

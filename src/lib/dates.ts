@@ -18,11 +18,14 @@ export function monthRange(date = new Date()) {
   return { start, end, daysInMonth: new Date(Date.UTC(year, month, 0)).getUTCDate(), today: bogotaYearMonth(date).day };
 }
 
-export const formatDay = (iso: string | Date) =>
-  new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", timeZone: TZ }).format(new Date(iso));
+type L = "es" | "en";
+const loc = (lang: L = "es") => (lang === "en" ? "en-US" : "es-CO");
 
-export const formatDateTime = (iso: string | Date) =>
-  new Intl.DateTimeFormat("es-CO", {
+export const formatDay = (iso: string | Date, lang?: L) =>
+  new Intl.DateTimeFormat(loc(lang), { day: "numeric", month: "short", timeZone: TZ }).format(new Date(iso));
+
+export const formatDateTime = (iso: string | Date, lang?: L) =>
+  new Intl.DateTimeFormat(loc(lang), {
     day: "numeric",
     month: "short",
     hour: "numeric",
@@ -30,8 +33,11 @@ export const formatDateTime = (iso: string | Date) =>
     timeZone: TZ,
   }).format(new Date(iso));
 
-export const monthName = (d = new Date()) =>
-  new Intl.DateTimeFormat("es-CO", { month: "long", year: "numeric", timeZone: TZ }).format(d);
+export const monthName = (d = new Date(), lang?: L) =>
+  new Intl.DateTimeFormat(loc(lang), { month: "long", year: "numeric", timeZone: TZ }).format(d);
+
+export const formatLongDay = (iso: string | Date, lang?: L) =>
+  new Intl.DateTimeFormat(loc(lang), { weekday: "long", day: "numeric", month: "long", timeZone: TZ }).format(new Date(iso));
 
 /** Próxima fecha (hoy incluido) para un día del mes; ajusta meses cortos. */
 export function nextDateForDay(day: number, from = new Date()) {

@@ -4,6 +4,7 @@ import { guessCategory } from "@/lib/categorize";
 import { numAccount } from "@/lib/data";
 import { formatCOP, parseAmount } from "@/lib/money";
 import { parseMessage } from "@/lib/parsers";
+import { getDict, isLang } from "@/i18n";
 import { isDebt, type Account, type Category, type ParseRule, type TxSource, type TxType } from "@/lib/types";
 
 export type IngestPayload =
@@ -34,9 +35,12 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     db.from("parse_rules").select("*").eq("user_id", userId).eq("is_active", true),
   ]);
   const accounts = (accRows ?? []).map(numAccount);
+  // Idioma del usuario para el mensaje de la notificación (columna de la migración 0003; si no existe, español)
+  const { data: loc } = await db.from("profiles").select("locale").eq("id", userId).maybeSingle();
+  const t = getDict(isLang(loc?.locale) ? loc.locale : "es");
   const categories = (catRows ?? []) as Category[];
   const fallback = accounts.find((a) => a.id === profile?.default_account_id) ?? accounts.find((a) => !isDebt(a.type));
-  if (!fallback) return { ok: false, status: 422, message: "Primero crea una cuenta en Pila" };
+  if (!fallback) return { ok: false, status: 422, message: t.ingest.noAccount };
 
   let amount: number | null = null;
   let type: TxType = "expense";
@@ -46,11 +50,13 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   let source: TxSource;
   let raw: string | null = null;
   let confident = true;
+  let walletCard: string | null = null;
 
   if (p.kind === "wallet") {
     source = "wallet";
     amount = parseAmount(p.amount);
     merchant = clean(p.merchant) ?? clean(p.name);
+    walletCard = clean(p.card);
     account = matchWalletCard(accounts, p.card);
     if (!account) confident = false;
     raw = [p.card, p.merchant, p.name, String(p.amount ?? "")].filter(Boolean).join(" · ");
@@ -65,7 +71,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     source = p.kind;
     raw = [p.title, p.text].filter(Boolean).join("\n");
     const parsed = parseMessage(`${p.sender ?? ""} ${raw}`, (ruleRows ?? []) as ParseRule[]);
-    if (!parsed) return { ok: false, status: 422, message: "No encontré un monto en el mensaje" };
+    if (!parsed) return { ok: false, status: 422, message: t.ingest.noAmount };
     amount = parsed.amount;
     type = parsed.type;
     merchant = parsed.merchant;
@@ -78,7 +84,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     if (!account) confident = false;
   }
 
-  if (!amount) return { ok: false, status: 422, message: "Monto inválido" };
+  if (!amount) return { ok: false, status: 422, message: t.ingest.invalidAmount };
   account ??= fallback;
   const occurred_at = parseDate(p.date) ?? new Date();
 
@@ -98,32 +104,41 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
       .in("source", ["wallet", "sms", "notification"])
       .limit(1);
     if (dup && dup.length) {
-      return { ok: true, status: 200, duplicate: true, id: dup[0].id, message: `Ya estaba registrado: ${formatCOP(amount)}` };
+      return { ok: true, status: 200, duplicate: true, id: dup[0].id, message: t.ingest.duplicate(formatCOP(amount)) };
     }
   }
 
   const category_id = guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, type === "income" ? "income" : "expense");
 
-  const { data, error } = await db
+  const row = {
+    user_id: userId,
+    type,
+    amount,
+    account_id: account.id,
+    category_id,
+    merchant,
+    description,
+    occurred_at: occurred_at.toISOString(),
+    source,
+    raw,
+    needs_review: !confident || !category_id,
+  };
+  // Con la migración 0003 guardamos también el nombre de la tarjeta de Wallet.
+  let { data, error } = await db
     .from("transactions")
-    .insert({
-      user_id: userId,
-      type,
-      amount,
-      account_id: account.id,
-      category_id,
-      merchant,
-      description,
-      occurred_at: occurred_at.toISOString(),
-      source,
-      raw,
-      needs_review: !confident || !category_id,
-    })
+    .insert(walletCard ? { ...row, wallet_card: walletCard } : row)
     .select("id")
     .single();
+  if (error && walletCard) {
+    ({ data, error } = await db.from("transactions").insert(row).select("id").single());
+  }
+  if (walletCard) {
+    // Aprende la tarjeta (si la tabla no existe todavía, se ignora)
+    await db.rpc("touch_wallet_card", { p_user: userId, p_name: walletCard, p_account: account.id === fallback.id && !confident ? null : account.id });
+  }
 
-  if (error) return { ok: false, status: 500, message: "No se pudo guardar" };
-  const label = type === "income" ? "Ingreso" : "Gasto";
+  if (error || !data) return { ok: false, status: 500, message: t.ingest.saveFailed };
+  const label = type === "income" ? t.ingest.income : t.ingest.expense;
   return {
     ok: true,
     status: 201,

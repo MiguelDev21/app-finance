@@ -6,10 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { MoneyInput } from "@/components/ui/money-input";
 import type { Account, Institution } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 export function LoanForm({ assets, institutions }: { assets: Account[]; institutions: Institution[] }) {
   const [state, action, pending] = useActionState(createCashLoan, null);
   const [mode, setMode] = useState<"new" | "existing">("new");
+  const { t } = useT();
+  const l = t.debts.loan;
 
   return (
     <form action={action} className="space-y-4">
@@ -21,18 +24,18 @@ export function LoanForm({ assets, institutions }: { assets: Account[]; institut
             onClick={() => setMode(m)}
             className={`rounded-xl py-2 text-sm font-semibold ${mode === m ? "bg-surface shadow-sm" : "text-muted"}`}
           >
-            {m === "new" ? "Me lo acaban de dar" : "Ya lo vengo pagando"}
+            {m === "new" ? l.justGot : l.alreadyPaying}
           </button>
         ))}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nombre">
-          <Input name="name" required placeholder="Ej. Libre inversión Bancolombia" />
+        <Field label={l.name}>
+          <Input name="name" required placeholder={l.namePh} />
         </Field>
-        <Field label="Entidad">
+        <Field label={l.lender}>
           <Select name="institution_id" defaultValue="">
-            <option value="">Otra / persona</option>
+            <option value="">{l.otherLender}</option>
             {institutions.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
@@ -40,26 +43,26 @@ export function LoanForm({ assets, institutions }: { assets: Account[]; institut
             ))}
           </Select>
         </Field>
-        <Field label="Monto prestado">
+        <Field label={l.amount}>
           <MoneyInput name="principal" required />
         </Field>
-        <Field label="Número de cuotas">
+        <Field label={l.count}>
           <Input name="installments_total" type="number" min={1} max={360} inputMode="numeric" required defaultValue={12} />
         </Field>
-        <Field label="Valor de la cuota">
+        <Field label={l.each}>
           <MoneyInput name="installment_amount" required />
         </Field>
-        <Field label="Fecha de la primera cuota">
+        <Field label={l.firstDate}>
           <Input name="first_due_date" type="date" required />
         </Field>
-        <Field label="Tasa (% E.M.)" hint="Opcional">
-          <Input name="interest_rate" inputMode="decimal" placeholder="Ej. 1.8" />
+        <Field label={l.rate} hint={t.common.optional}>
+          <Input name="interest_rate" inputMode="decimal" placeholder="1.8" />
         </Field>
 
         {mode === "new" ? (
-          <Field label="¿A qué cuenta te llegó la plata?" hint="Suma el dinero a esa cuenta y crea la deuda.">
+          <Field label={l.disbursed} hint={l.disbursedHint}>
             <Select name="disbursed_to" defaultValue="">
-              <option value="">No llegó a ninguna (efectivo/otro)</option>
+              <option value="">{l.noAccount}</option>
               {assets.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -69,10 +72,10 @@ export function LoanForm({ assets, institutions }: { assets: Account[]; institut
           </Field>
         ) : (
           <>
-            <Field label="Cuotas ya pagadas">
+            <Field label={l.paidCount}>
               <Input name="installments_paid" type="number" min={0} inputMode="numeric" defaultValue={0} />
             </Field>
-            <Field label="¿Cuánto debes hoy?" hint="Si no sabes, lo estimamos con las cuotas que faltan.">
+            <Field label={l.owe} hint={l.oweHint}>
               <MoneyInput name="current_debt" />
             </Field>
           </>
@@ -80,7 +83,7 @@ export function LoanForm({ assets, institutions }: { assets: Account[]; institut
       </div>
       {state?.error && <p className="text-sm font-medium text-expense">{state.error}</p>}
       <Button type="submit" variant="brand" size="lg" className="w-full" disabled={pending}>
-        {pending ? "Guardando…" : "Guardar crédito"}
+        {pending ? t.common.saving : l.submit}
       </Button>
     </form>
   );

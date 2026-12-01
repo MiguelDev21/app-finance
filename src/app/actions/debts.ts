@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/data";
 import { dec, int, money, str, type ActionState } from "@/lib/form";
+import { getT } from "@/i18n/server";
 
 /**
  * Compra a cuotas (Addi, Sistecrédito o diferida con tarjeta de crédito).
@@ -11,15 +12,16 @@ import { dec, int, money, str, type ActionState } from "@/lib/form";
  */
 export async function createPurchasePlan(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
+  const { t } = await getT();
   const account_id = str(fd, "account_id");
   const description = str(fd, "description");
   const principal = money(fd, "principal");
   const n = int(fd, "installments_total", 1, 120);
   const first_due_date = str(fd, "first_due_date");
-  if (!account_id || !description || !principal || !n || !first_due_date) return { error: "Completa todos los campos obligatorios" };
+  if (!account_id || !description || !principal || !n || !first_due_date) return { error: t.debts.errors.required };
 
   const { data: acc } = await supabase.from("accounts").select("type").eq("id", account_id).single();
-  if (!acc || !["bnpl", "credit_card"].includes(acc.type)) return { error: "Elige una tarjeta o cuenta de Addi/Sistecrédito" };
+  if (!acc || !["bnpl", "credit_card"].includes(acc.type)) return { error: t.debts.errors.wrongAccount };
 
   const installment_amount = money(fd, "installment_amount") ?? Math.ceil(principal / n);
   const { error: planErr } = await supabase.from("installment_plans").insert({
@@ -61,13 +63,14 @@ export async function createPurchasePlan(_: ActionState, fd: FormData): Promise<
  */
 export async function createCashLoan(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
+  const { t } = await getT();
   const name = str(fd, "name");
   const principal = money(fd, "principal");
   const n = int(fd, "installments_total", 1, 360);
   const installment_amount = money(fd, "installment_amount");
   const first_due_date = str(fd, "first_due_date");
   if (!name || !principal || !n || !installment_amount || !first_due_date)
-    return { error: "Completa todos los campos obligatorios" };
+    return { error: t.debts.errors.required };
 
   const paid = int(fd, "installments_paid", 0, 360) ?? 0;
   const disbursedTo = str(fd, "disbursed_to");
@@ -93,7 +96,7 @@ export async function createCashLoan(_: ActionState, fd: FormData): Promise<Acti
     })
     .select("id")
     .single();
-  if (accErr || !acc) return { error: accErr?.message ?? "No se pudo crear el crédito" };
+  if (accErr || !acc) return { error: accErr?.message ?? t.debts.errors.loanFailed };
 
   const { error: planErr } = await supabase.from("installment_plans").insert({
     user_id: user.id,
@@ -116,7 +119,7 @@ export async function createCashLoan(_: ActionState, fd: FormData): Promise<Acti
       amount: principal,
       account_id: acc.id,
       to_account_id: disbursedTo,
-      description: `Desembolso ${name}`,
+      description: t.debts.loan.disbursement(name),
       source: "manual",
     });
     if (error) return { error: error.message };

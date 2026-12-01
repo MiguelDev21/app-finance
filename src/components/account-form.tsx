@@ -1,11 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Check, CreditCard } from "lucide-react";
 import { createAccount, updateAccount } from "@/app/actions/accounts";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { MoneyInput } from "@/components/ui/money-input";
-import { ACCOUNT_TYPE_LABEL, isDebt, type Account, type AccountType, type Institution } from "@/lib/types";
+import { useT } from "@/i18n/client";
+import { cn } from "@/lib/cn";
+import { isDebt, type Account, type AccountType, type Institution } from "@/lib/types";
 
 const ASSET_TYPES: AccountType[] = ["savings", "wallet", "checking", "cash"];
 const DEBT_TYPES: AccountType[] = ["credit_card", "bnpl", "loan"];
@@ -14,33 +17,56 @@ export function AccountForm({
   institutions,
   account,
   defaultType = "savings",
+  detectedCards = [],
+  presetWalletName,
 }: {
   institutions: Institution[];
   account?: Account;
   defaultType?: AccountType;
+  /** Nombres de tarjetas que llegaron desde Apple Pay y aún no están vinculadas. */
+  detectedCards?: string[];
+  /** Al crear desde "Tarjetas detectadas": nombre de Wallet ya elegido. */
+  presetWalletName?: string;
 }) {
+  const { t } = useT();
+  const f = t.accounts.form;
   const [type, setType] = useState<AccountType>(account?.type ?? defaultType);
+  const [name, setName] = useState(account?.name ?? presetWalletName ?? "");
+  const [walletNames, setWalletNames] = useState<string[]>(
+    account?.wallet_names?.length ? account.wallet_names : presetWalletName ? [presetWalletName] : [],
+  );
+  const [walletText, setWalletText] = useState("");
   const [state, action, pending] = useActionState(account ? updateAccount : createAccount, null);
   const debt = isDebt(type);
   const types = account ? [account.type] : debt ? DEBT_TYPES : ASSET_TYPES;
+  const suggestions = detectedCards.filter((c) => !walletNames.includes(c));
+
+  const addWallet = (n: string) => {
+    const v = n.trim();
+    if (!v || walletNames.includes(v)) return;
+    setWalletNames((w) => [...w, v]);
+    if (!name.trim()) setName(v);
+  };
 
   return (
     <form action={action} className="space-y-4">
       {account && <input type="hidden" name="id" value={account.id} />}
+      <input type="hidden" name="wallet_names" value={[...walletNames, ...(walletText.trim() ? [walletText.trim()] : [])].join(",")} />
+
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tipo">
+        <Field label={f.type}>
           <Select name="type" value={type} onChange={(e) => setType(e.target.value as AccountType)} disabled={!!account}>
-            {types.map((t) => (
-              <option key={t} value={t}>
-                {ACCOUNT_TYPE_LABEL[t]}
+            {types.map((x) => (
+              <option key={x} value={x}>
+                {t.accountType[x]}
               </option>
             ))}
           </Select>
           {account && <input type="hidden" name="type" value={type} />}
         </Field>
-        <Field label="Entidad">
+        <Field label={f.institution}>
           <Select name="institution_id" defaultValue={account?.institution_id ?? ""}>
-            <option value="">Ninguna / otra</option>
+            <option value="">{f.noInstitution}</option>
             {institutions.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
@@ -48,62 +74,113 @@ export function AccountForm({
             ))}
           </Select>
         </Field>
-        <Field label="Nombre" className="sm:col-span-2">
+
+        {type !== "cash" && type !== "loan" && (
+          <div className="space-y-2 sm:col-span-2">
+            <span className="text-sm font-medium">{f.walletName}</span>
+            {suggestions.length > 0 ? (
+              <div className="rounded-2xl border border-brand/50 bg-brand/10 p-3">
+                <p className="mb-2 text-xs font-semibold text-muted">{f.detected}</p>
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => addWallet(c)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-semibold active:scale-95"
+                    >
+                      <CreditCard className="size-4 text-brand-text" /> {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              walletNames.length === 0 && <p className="text-xs text-muted">{f.noDetected}</p>
+            )}
+            {walletNames.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {walletNames.map((w) => (
+                  <span key={w} className="inline-flex items-center gap-1.5 rounded-full bg-text px-3 py-1.5 text-sm font-semibold text-bg">
+                    <Check className="size-4" /> {w}
+                    <button
+                      type="button"
+                      aria-label={`${t.common.delete} ${w}`}
+                      onClick={() => setWalletNames((x) => x.filter((y) => y !== w))}
+                      className="ml-1 opacity-70 hover:opacity-100"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <Input
+              value={walletText}
+              onChange={(e) => setWalletText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addWallet(walletText);
+                  setWalletText("");
+                }
+              }}
+              onBlur={() => {
+                if (walletText.trim()) {
+                  addWallet(walletText);
+                  setWalletText("");
+                }
+              }}
+              placeholder={f.walletPh}
+            />
+            <p className="text-xs text-muted">{f.walletHint}</p>
+          </div>
+        )}
+
+        <Field label={f.name} className="sm:col-span-2">
           <Input
             name="name"
             required
-            defaultValue={account?.name}
-            placeholder={type === "credit_card" ? "Ej. Nu Visa, Bancolombia Mastercard" : "Ej. Nequi, Cuenta Bancolombia"}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={type === "credit_card" ? f.namePhCard : f.namePh}
           />
         </Field>
-        <Field
-          label={debt ? "¿Cuánto debes hoy?" : "Saldo actual"}
-          hint={account ? "Si lo cambias, queda como ajuste para cuadrar con tu banco." : undefined}
-        >
+        <Field label={debt ? f.owe : f.balance} hint={account ? f.adjustHint : undefined}>
           <MoneyInput name="balance" defaultValue={account?.balance} />
         </Field>
         {(type === "credit_card" || type === "bnpl") && (
-          <Field label="Cupo total">
+          <Field label={f.limit}>
             <MoneyInput name="credit_limit" defaultValue={account?.credit_limit} />
           </Field>
         )}
         {type === "credit_card" && (
           <>
-            <Field label="Día de corte">
+            <Field label={f.statementDay}>
               <Input name="statement_day" type="number" min={1} max={31} inputMode="numeric" defaultValue={account?.statement_day ?? ""} />
             </Field>
-            <Field label="Día límite de pago">
+            <Field label={f.dueDay}>
               <Input name="due_day" type="number" min={1} max={31} inputMode="numeric" defaultValue={account?.due_day ?? ""} />
             </Field>
-            <Field label="Últimos 4 dígitos">
+            <Field label={f.last4}>
               <Input name="last4" inputMode="numeric" maxLength={4} pattern="\d{4}" defaultValue={account?.last4 ?? ""} />
             </Field>
           </>
         )}
         {debt && (
-          <Field label="Tasa de interés (% E.M.)" hint="Efectiva mensual. Opcional.">
-            <Input name="interest_rate" inputMode="decimal" defaultValue={account?.interest_rate ?? ""} placeholder="Ej. 2.1" />
+          <Field label={f.rate} hint={f.rateHint}>
+            <Input name="interest_rate" inputMode="decimal" defaultValue={account?.interest_rate ?? ""} placeholder="2.1" />
           </Field>
         )}
         {type === "loan" && (
-          <Field label="Día de pago de la cuota">
+          <Field label={f.loanDay}>
             <Input name="due_day" type="number" min={1} max={31} inputMode="numeric" defaultValue={account?.due_day ?? ""} />
-          </Field>
-        )}
-        {type !== "cash" && type !== "loan" && (
-          <Field
-            label="Nombre en Apple Wallet"
-            hint="Como aparece la tarjeta en Wallet (separa varios con coma). Así el atajo sabe a qué cuenta va cada pago."
-            className="sm:col-span-2"
-          >
-            <Input name="wallet_names" defaultValue={account?.wallet_names?.join(", ") ?? ""} placeholder="Ej. Nu, Tarjeta Nu Débito" />
           </Field>
         )}
       </div>
       {state?.error && <p className="text-sm font-medium text-expense">{state.error}</p>}
       {state?.ok && <p className="text-sm font-medium text-income">{state.message}</p>}
-      <Button type="submit" variant="brand" size="lg" className="w-full" disabled={pending}>
-        {pending ? "Guardando…" : account ? "Guardar cambios" : "Agregar"}
+      <Button type="submit" variant="brand" size="lg" className={cn("w-full")} disabled={pending}>
+        {pending ? t.common.saving : account ? t.tx.saveChanges : f.submitNew}
       </Button>
     </form>
   );

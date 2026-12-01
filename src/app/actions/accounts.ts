@@ -5,16 +5,19 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/data";
 import { dec, int, list, money, str, type ActionState } from "@/lib/form";
 import type { AccountType, Priority } from "@/lib/types";
+import type { Dict } from "@/i18n";
+import { getT } from "@/i18n/server";
+import { linkWalletCard, syncAccountWalletNames } from "@/lib/wallet";
 
 const TYPES: AccountType[] = ["savings", "checking", "wallet", "cash", "credit_card", "bnpl", "loan"];
 
-function readAccount(fd: FormData) {
+function readAccount(fd: FormData, t: Dict) {
   const type = str(fd, "type") as AccountType;
-  if (!TYPES.includes(type)) return { error: "Tipo de cuenta inválido" } as const;
+  if (!TYPES.includes(type)) return { error: t.accounts.errors.type } as const;
   const name = str(fd, "name");
-  if (!name) return { error: "Ponle un nombre" } as const;
+  if (!name) return { error: t.accounts.errors.name } as const;
   const last4 = str(fd, "last4");
-  if (last4 && !/^\d{4}$/.test(last4)) return { error: "Los últimos 4 dígitos deben ser 4 números" } as const;
+  if (last4 && !/^\d{4}$/.test(last4)) return { error: t.accounts.errors.last4 } as const;
   return {
     data: {
       type,
@@ -34,15 +37,17 @@ function readAccount(fd: FormData) {
 
 export async function createAccount(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
-  const parsed = readAccount(fd);
+  const { t } = await getT();
+  const parsed = readAccount(fd, t);
   if ("error" in parsed) return { error: parsed.error };
   const data = { ...parsed.data, user_id: user.id };
   if (!data.color && data.institution_id) {
     const { data: inst } = await supabase.from("institutions").select("color").eq("id", data.institution_id).single();
     data.color = inst?.color ?? null;
   }
-  const { error } = await supabase.from("accounts").insert(data);
-  if (error) return { error: error.message };
+  const { data: created, error } = await supabase.from("accounts").insert(data).select("id").single();
+  if (error || !created) return { error: error?.message ?? t.common.error };
+  await syncAccountWalletNames(supabase, user.id, created.id, data.wallet_names);
   if (data.institution_id) {
     await supabase
       .from("user_institutions")
@@ -53,16 +58,18 @@ export async function createAccount(_: ActionState, fd: FormData): Promise<Actio
 }
 
 export async function updateAccount(_: ActionState, fd: FormData): Promise<ActionState> {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  const { t } = await getT();
   const id = str(fd, "id");
-  const parsed = readAccount(fd);
-  if (!id) return { error: "Falta la cuenta" };
+  const parsed = readAccount(fd, t);
+  if (!id) return { error: t.accounts.errors.missing };
   if ("error" in parsed) return { error: parsed.error };
   // Cambiar el saldo aquí es un "ajuste": útil para cuadrar con la app del banco.
   const { error } = await supabase.from("accounts").update(parsed.data).eq("id", id);
   if (error) return { error: error.message };
+  const moved = await syncAccountWalletNames(supabase, user.id, id, parsed.data.wallet_names);
   revalidatePath("/", "layout");
-  return { ok: true, message: "Guardado" };
+  return { ok: true, message: moved > 0 ? `${t.common.saved}. ${t.walletCards.movedTx(moved)}` : t.common.saved };
 }
 
 export async function archiveAccount(fd: FormData) {
@@ -89,6 +96,31 @@ export async function setInstitutionPriority(fd: FormData) {
     await supabase.from("user_institutions").delete().eq("institution_id", institution_id);
   } else {
     await supabase.from("user_institutions").upsert({ user_id: user.id, institution_id, priority });
+  }
+  revalidatePath("/", "layout");
+}
+
+/** Vincula una tarjeta detectada en Apple Wallet con una cuenta existente. */
+export async function linkWalletCardAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, user } = await requireUser();
+  const { t } = await getT();
+  const name = str(fd, "wallet_name");
+  const accountId = str(fd, "account_id");
+  if (!name || !accountId) return { error: t.accounts.errors.missing };
+  const moved = await linkWalletCard(supabase, user.id, name, accountId);
+  revalidatePath("/", "layout");
+  return { ok: true, message: moved > 0 ? t.walletCards.movedTx(moved) : t.common.saved };
+}
+
+/** Desvincula una tarjeta de Wallet (los pagos ya registrados se quedan donde están). */
+export async function unlinkWalletCard(fd: FormData) {
+  const { supabase } = await requireUser();
+  const name = str(fd, "wallet_name");
+  if (!name) return;
+  await supabase.from("wallet_cards").update({ account_id: null }).eq("wallet_name", name);
+  const { data: accs } = await supabase.from("accounts").select("id, wallet_names").contains("wallet_names", [name]);
+  for (const a of (accs ?? []) as { id: string; wallet_names: string[] }[]) {
+    await supabase.from("accounts").update({ wallet_names: a.wallet_names.filter((n) => n !== name) }).eq("id", a.id);
   }
   revalidatePath("/", "layout");
 }

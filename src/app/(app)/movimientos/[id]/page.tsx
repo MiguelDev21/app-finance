@@ -5,21 +5,16 @@ import { TxForm } from "@/components/tx-form";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, PageHeader } from "@/components/ui/card";
 import { loadCore, loadPlans, numTx } from "@/lib/data";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Movimiento" };
-
-const SOURCE_LABEL: Record<string, string> = {
-  manual: "Registrado a mano",
-  wallet: "Apple Pay (atajo)",
-  sms: "SMS del banco (atajo)",
-  notification: "Notificación (atajo)",
-  siri: "Siri",
-  import: "Importado",
-};
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t.tx.editTitle };
+}
 
 export default async function MovimientoDetalle({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [{ supabase, accounts, categories }, plans] = await Promise.all([loadCore(), loadPlans()]);
+  const [{ supabase, accounts, categories }, plans, { t }] = await Promise.all([loadCore(), loadPlans(), getT()]);
   const { data } = await supabase.from("transactions").select("*").eq("id", id).single();
   if (!data) notFound();
   const tx = numTx(data);
@@ -27,12 +22,12 @@ export default async function MovimientoDetalle({ params }: { params: Promise<{ 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader
-        title="Editar movimiento"
-        action={<Badge tone={tx.needs_review ? "debt" : "neutral"}>{tx.needs_review ? "Por revisar · " : ""}{SOURCE_LABEL[tx.source]}</Badge>}
+        title={t.tx.editTitle}
+        action={<Badge tone={tx.needs_review ? "debt" : "neutral"}>{tx.needs_review ? t.tx.reviewPrefix : ""}{t.source[tx.source]}</Badge>}
       />
       {data.raw && (
         <Card className="bg-surface-2 text-sm">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Texto original</p>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t.tx.original}</p>
           <p className="whitespace-pre-wrap break-words">{data.raw}</p>
         </Card>
       )}
@@ -42,7 +37,7 @@ export default async function MovimientoDetalle({ params }: { params: Promise<{ 
       <form action={deleteTransaction}>
         <input type="hidden" name="id" value={tx.id} />
         <Button type="submit" variant="ghost" className="w-full text-expense">
-          <Trash2 className="size-4" /> Eliminar movimiento
+          <Trash2 className="size-4" /> {t.tx.deleteTx}
         </Button>
       </form>
     </div>

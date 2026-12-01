@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, ChevronRight } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, ChevronRight, CreditCard } from "lucide-react";
 import { DebtBars, MonthFlowChart, SpendingDonut } from "@/components/charts";
 import { CategoryIcon, InstitutionBadge } from "@/components/icon";
 import { TxRow } from "@/components/tx-row";
@@ -10,23 +10,30 @@ import { formatDay, monthName, monthRange } from "@/lib/dates";
 import { byCategory, dailySeries, freeToSpend, monthFlow, totals, upcomingPayments } from "@/lib/finance";
 import { formatCOP, percent } from "@/lib/money";
 import { isDebt } from "@/lib/types";
+import { catName } from "@/i18n";
+import { Rich } from "@/i18n/rich";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Inicio" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t.nav.home };
+}
 
 export default async function Inicio() {
-  const [{ profile, accounts, categories, institutions, myInstitutions }, txs, plans, budgets] = await Promise.all([
-    loadCore(),
-    loadMonth(),
-    loadPlans(),
-    loadBudgets(),
-  ]);
+  const [{ supabase, profile, accounts, categories, institutions, myInstitutions }, txs, plans, budgets, { t, lang }] =
+    await Promise.all([loadCore(), loadMonth(), loadPlans(), loadBudgets(), getT()]);
+  // Tarjetas de Wallet detectadas sin vincular (si la migración 0003 no está, simplemente da 0)
+  const { count: unlinkedCards } = await supabase
+    .from("wallet_cards")
+    .select("id", { count: "exact", head: true })
+    .is("account_id", null);
 
   const { daysInMonth, today } = monthRange();
   const daysLeft = daysInMonth - today + 1;
-  const t = totals(accounts);
+  const tot = totals(accounts);
   const flow = monthFlow(txs, accounts);
-  const cats = byCategory(txs, categories);
-  const upcoming = upcomingPayments(accounts, plans, 35);
+  const cats = byCategory(txs, categories).map((c) => ({ ...c, name: catName(c.name, t) }));
+  const upcoming = upcomingPayments(accounts, plans, 35, { card: t.home.cardPayment, installment: t.home.installment });
   const free = freeToSpend({
     expectedIncome: Number(profile.monthly_income),
     income: flow.income,
@@ -45,16 +52,24 @@ export default async function Inicio() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-sm text-muted">Hola{firstName ? `, ${firstName}` : ""} 👋</p>
-        <h1 className="text-2xl font-extrabold capitalize tracking-tight lg:text-3xl">{monthName()}</h1>
+        <p className="text-sm text-muted">{t.home.hello(firstName)}</p>
+        <h1 className="text-2xl font-extrabold capitalize tracking-tight lg:text-3xl">{monthName(new Date(), lang)}</h1>
       </div>
 
       {review > 0 && (
         <Link href="/movimientos?revisar=1" className="flex items-center gap-3 rounded-2xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm">
           <AlertTriangle className="size-5 text-debt" />
           <span className="flex-1">
-            Tienes <b>{review}</b> movimiento{review > 1 ? "s" : ""} automático{review > 1 ? "s" : ""} por revisar.
+            <Rich text={t.home.toReview(review)} />
           </span>
+          <ChevronRight className="size-4 text-muted" />
+        </Link>
+      )}
+
+      {(unlinkedCards ?? 0) > 0 && (
+        <Link href="/ajustes/tarjetas" className="flex items-center gap-3 rounded-2xl border border-brand/50 bg-brand/15 px-4 py-3 text-sm">
+          <CreditCard className="size-5 text-brand-text" />
+          <span className="flex-1">{t.walletCards.pending(unlinkedCards ?? 0)}</span>
           <ChevronRight className="size-4 text-muted" />
         </Link>
       )}
@@ -62,20 +77,20 @@ export default async function Inicio() {
       <div className="grid gap-5 lg:grid-cols-3">
         {/* Hero: libre para gastar */}
         <section className="relative overflow-hidden rounded-card bg-hero p-6 text-hero-text lg:col-span-2">
-          <p className="text-sm text-hero-text/70">Libre para gastar este mes</p>
+          <p className="text-sm text-hero-text/70">{t.home.freeToSpend}</p>
           <p className={`mt-1 text-4xl font-extrabold tabular-nums tracking-tight sm:text-5xl ${free.free < 0 ? "text-[#FF8A8E]" : ""}`}>
             {formatCOP(free.free)}
           </p>
           <p className="mt-1 text-sm text-hero-text/70">
-            ≈ {formatCOP(Math.max(0, free.perDay))} por día · quedan {daysLeft} días
+            {t.home.perDay(formatCOP(Math.max(0, free.perDay)), daysLeft)}
           </p>
           <div className="mt-5 h-3 w-full overflow-hidden rounded-full bg-white/10">
             <div className="h-full rounded-full bg-brand" style={{ width: `${100 - usedPct}%` }} />
           </div>
           <div className="mt-5 grid grid-cols-3 gap-3 text-sm">
-            <HeroStat label="Ingresos" value={free.base} />
-            <HeroStat label="Ya salió" value={free.spent} />
-            <HeroStat label="Por pagar" value={free.committed} />
+            <HeroStat label={t.home.income} value={free.base} />
+            <HeroStat label={t.home.spent} value={free.spent} />
+            <HeroStat label={t.home.toPay} value={free.committed} />
           </div>
           <div aria-hidden className="pointer-events-none absolute -right-6 -top-6 flex items-end gap-2 opacity-20">
             <span className="h-16 w-6 rounded-full bg-brand" />
@@ -88,32 +103,32 @@ export default async function Inicio() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
           <Card className="p-4">
             <p className="flex items-center gap-1 text-xs font-medium text-muted">
-              <ArrowUpRight className="size-3.5 text-income" /> Tienes
+              <ArrowUpRight className="size-3.5 text-income" /> {t.home.youHave}
             </p>
-            <p className="mt-1 text-xl font-extrabold tabular-nums">{formatCOP(t.assets)}</p>
+            <p className="mt-1 text-xl font-extrabold tabular-nums">{formatCOP(tot.assets)}</p>
           </Card>
           <Link href="/deudas" className="block">
             <Card className="h-full p-4 transition hover:bg-surface-2">
               <p className="flex items-center gap-1 text-xs font-medium text-muted">
-                <ArrowDownRight className="size-3.5 text-debt" /> Debes
+                <ArrowDownRight className="size-3.5 text-debt" /> {t.home.youOwe}
               </p>
-              <p className="mt-1 text-xl font-extrabold tabular-nums text-debt">{formatCOP(t.debt)}</p>
+              <p className="mt-1 text-xl font-extrabold tabular-nums text-debt">{formatCOP(tot.debt)}</p>
             </Card>
           </Link>
           <Card className="col-span-2 p-4 lg:col-span-1">
-            <p className="text-xs font-medium text-muted">Patrimonio neto</p>
-            <p className={`mt-1 text-xl font-extrabold tabular-nums ${t.net < 0 ? "text-expense" : ""}`}>{formatCOP(t.net)}</p>
+            <p className="text-xs font-medium text-muted">{t.home.netWorth}</p>
+            <p className={`mt-1 text-xl font-extrabold tabular-nums ${tot.net < 0 ? "text-expense" : ""}`}>{formatCOP(tot.net)}</p>
           </Card>
         </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title="Así va el mes" subtitle="Acumulado de ingresos y gastos" />
+          <CardHeader title={t.home.monthFlow} subtitle={t.home.monthFlowSub} />
           <MonthFlowChart data={dailySeries(txs, daysInMonth)} />
         </Card>
         <Card>
-          <CardHeader title="¿En qué se va?" action={<Link href="/presupuestos" className="text-sm font-semibold text-brand-text">Presupuestos</Link>} />
+          <CardHeader title={t.home.whereGoes} action={<Link href="/presupuestos" className="text-sm font-semibold text-brand-text">{t.nav.budgets}</Link>} />
           <SpendingDonut data={cats} total={flow.expenses} />
           <ul className="mt-4 space-y-2">
             {cats.slice(0, 4).map((c) => {
@@ -137,15 +152,15 @@ export default async function Inicio() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card>
-          <CardHeader title="Próximos pagos" subtitle="Tarjetas y cuotas" action={<CalendarClock className="size-5 text-muted" />} />
+          <CardHeader title={t.home.upcoming} subtitle={t.home.upcomingSub} action={<CalendarClock className="size-5 text-muted" />} />
           {upcoming.length === 0 ? (
-            <p className="text-sm text-muted">Nada por pagar en las próximas semanas.</p>
+            <p className="text-sm text-muted">{t.home.nothingDue}</p>
           ) : (
             <ul className="space-y-3">
               {upcoming.slice(0, 5).map((u) => (
                 <li key={u.id} className="flex items-center gap-3">
                   <div className="flex size-11 shrink-0 flex-col items-center justify-center rounded-2xl bg-surface-2 leading-none">
-                    <span className="text-[10px] uppercase text-muted">{formatDay(u.date).split(" ")[1]}</span>
+                    <span className="text-[10px] uppercase text-muted">{formatDay(u.date, lang).replace(/[\d\s.]/g, "")}</span>
                     <span className="text-base font-extrabold">{u.date.getDate()}</span>
                   </div>
                   <div className="min-w-0 flex-1">
@@ -155,7 +170,7 @@ export default async function Inicio() {
                   <div className="text-right">
                     <p className="text-sm font-bold tabular-nums">{u.amount ? formatCOP(u.amount) : "—"}</p>
                     <Badge tone={u.inDays <= 3 ? "expense" : u.inDays <= 7 ? "debt" : "neutral"}>
-                      {u.inDays === 0 ? "Hoy" : `en ${u.inDays} d`}
+                      {t.common.inDays(u.inDays)}
                     </Badge>
                   </div>
                 </li>
@@ -165,9 +180,9 @@ export default async function Inicio() {
         </Card>
 
         <Card>
-          <CardHeader title="Tus cuentas" action={<Link href="/cuentas" className="text-sm font-semibold text-brand-text">Ver todas</Link>} />
+          <CardHeader title={t.home.yourAccounts} action={<Link href="/cuentas" className="text-sm font-semibold text-brand-text">{t.common.seeAll}</Link>} />
           {assetAccounts.length === 0 ? (
-            <p className="text-sm text-muted">Agrega tus cuentas en Cuentas.</p>
+            <p className="text-sm text-muted">{t.home.addAccountsHint}</p>
           ) : (
             <ul className="space-y-3">
               {assetAccounts.slice(0, 6).map((a) => {
@@ -185,9 +200,9 @@ export default async function Inicio() {
         </Card>
 
         <Card>
-          <CardHeader title="Lo que debes" action={<Link href="/deudas" className="text-sm font-semibold text-brand-text">Detalle</Link>} />
+          <CardHeader title={t.home.whatYouOwe} action={<Link href="/deudas" className="text-sm font-semibold text-brand-text">{t.common.details}</Link>} />
           {debtAccounts.length === 0 ? (
-            <p className="text-sm text-muted">Sin deudas registradas. 🎉</p>
+            <p className="text-sm text-muted">{t.home.noDebts}</p>
           ) : (
             <DebtBars
               data={debtAccounts.map((a) => ({
@@ -202,24 +217,24 @@ export default async function Inicio() {
 
       <Card>
         <CardHeader
-          title="Últimos movimientos"
-          action={<Link href="/movimientos" className="text-sm font-semibold text-brand-text">Ver todos</Link>}
+          title={t.home.latest}
+          action={<Link href="/movimientos" className="text-sm font-semibold text-brand-text">{t.common.seeAll}</Link>}
         />
         {txs.length === 0 ? (
           <EmptyState
-            title="Aún no hay movimientos este mes"
-            text="Registra uno a mano o configura el atajo de Apple Pay para que se registren solos."
+            title={t.home.emptyTitle}
+            text={t.home.emptyText}
             action={
               <div className="flex flex-wrap justify-center gap-2">
-                <Link href="/movimientos/nuevo" className={buttonClass("brand")}>Registrar</Link>
-                <Link href="/ajustes/atajos" className={buttonClass("outline")}>Configurar atajos</Link>
+                <Link href="/movimientos/nuevo" className={buttonClass("brand")}>{t.common.register}</Link>
+                <Link href="/ajustes/atajos" className={buttonClass("outline")}>{t.home.setupShortcuts}</Link>
               </div>
             }
           />
         ) : (
           <div className="-mx-2">
             {txs.slice(0, 8).map((tx) => (
-              <TxRow key={tx.id} tx={tx} accounts={accounts} categories={categories} />
+              <TxRow key={tx.id} tx={tx} accounts={accounts} categories={categories} lang={lang} />
             ))}
           </div>
         )}
