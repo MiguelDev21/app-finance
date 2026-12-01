@@ -252,13 +252,14 @@ export function AtajosWizard({ endpoint, installUrl }: { endpoint: string; insta
           </Sub>
           <Sub n={7}>
             <p>
-              Toca <Ui>Siguiente</Ui> arriba a la derecha.
+              Toca <Ui>Siguiente</Ui> arriba a la derecha y luego <Ui>Nueva automatización en blanco</Ui>. Se abre un editor vacío. Sigue
+              con el paso 3.
             </p>
-          </Sub>
-          <Sub n={8}>
-            <p>
-              Toca <Ui>Nueva automatización en blanco</Ui>. Se abre un editor vacío que dice <Ui>Añadir acción</Ui>. Sigue con el paso 3.
-            </p>
+            <Tip tone="warn">
+              <b>¿Tienes iOS 26 y no ves “Siguiente”?</b> Es normal: en iOS 26 la misma pantalla ya es el editor. Arriba ves la regla (
+              <i>“When All is tapped”</i> / <i>“Cuando se pulse…”</i>) con el interruptor <Ui>Automation</Ui> encendido. Las acciones se
+              agregan con el buscador <Ui>Search</Ui> de abajo. Sigue con el paso 3.
+            </Tip>
           </Sub>
         </ol>
       </StepCard>
@@ -268,7 +269,8 @@ export function AtajosWizard({ endpoint, installUrl }: { endpoint: string; insta
         <ol className="space-y-4">
           <Sub n={1}>
             <p>
-              Toca <Ui>Añadir acción</Ui>. En el buscador escribe <b>contenido de URL</b> y elige <Ui>Obtener contenido de URL</Ui>.
+              Toca <Ui>Añadir acción</Ui> (en iOS 26, el buscador de abajo). Escribe <b>contenido de URL</b> y elige{" "}
+              <Ui>Obtener contenido de URL</Ui>.
             </p>
           </Sub>
           <Sub n={2}>
@@ -293,6 +295,11 @@ export function AtajosWizard({ endpoint, installUrl }: { endpoint: string; insta
               <Ui>Añadir nuevo campo</Ui> → <Ui>Texto</Ui>. En la izquierda va la <b>clave</b> y en la derecha el <b>valor</b>.
             </p>
             <Tip>No toques la sección “Encabezados”. Ya no hace falta.</Tip>
+            <Tip>
+              <b>¿Tu iPhone está en inglés?</b> Busca <Ui>Get Contents of URL</Ui> · <Ui>Method</Ui> → <Ui>POST</Ui> ·{" "}
+              <Ui>Request Body</Ui> → <Ui>JSON</Ui> · <Ui>Add new field</Ui> → <Ui>Text</Ui>. Para las variables usa <Ui>Shortcut Input</Ui> y
+              elige <Ui>Amount</Ui>, <Ui>Merchant</Ui> y <Ui>Card or Pass</Ui>.
+            </Tip>
             <ul className="space-y-2">
               <FieldRow k="token" how={<>tu código de conexión del paso 1.</>} value={tokenValue} />
               <FieldRow k="kind" how={<>escribe exactamente la palabra de abajo.</>} value="wallet" />
@@ -328,7 +335,7 @@ export function AtajosWizard({ endpoint, installUrl }: { endpoint: string; insta
           </Sub>
           <Sub n={6}>
             <p>
-              Toca <Ui>OK</Ui> arriba a la derecha para guardar. ¡Listo!
+              Toca <Ui>OK</Ui> arriba a la derecha (en iOS 26, la flecha <Ui>‹</Ui> arriba a la izquierda) para guardar. ¡Listo!
             </p>
           </Sub>
         </ol>
