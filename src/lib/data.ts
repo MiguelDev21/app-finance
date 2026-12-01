@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { monthRange } from "@/lib/dates";
 import type {
+  BillPayment,
+  RecurringBill,
   Account,
   Budget,
   Category,
@@ -95,4 +97,54 @@ export async function loadWalletCards() {
   const { supabase } = await requireUser();
   const { data } = await supabase.from("wallet_cards").select("*").order("last_seen_at", { ascending: false });
   return (data ?? []) as WalletCard[];
+}
+
+/** Pagos fijos activos + pagos registrados del periodo actual (vacío si falta la migración 0004). */
+export async function loadBills(period: string) {
+  const { supabase } = await requireUser();
+  const [{ data: bills }, { data: payments }] = await Promise.all([
+    supabase.from("recurring_bills").select("*").eq("is_active", true).order("due_day"),
+    supabase.from("bill_payments").select("*").eq("period", period),
+  ]);
+  return {
+    bills: ((bills ?? []) as RecurringBill[]).map((b) => ({ ...b, amount: Number(b.amount) })),
+    payments: ((payments ?? []) as BillPayment[]).map((p) => ({ ...p, amount: Number(p.amount) })),
+  };
+}
+
+export interface InboxItem {
+  id: string;
+  source: string;
+  status: "pending" | "done" | "discarded";
+  amount: number | null;
+  type: "expense" | "income";
+  merchant: string | null;
+  note: string | null;
+  card: string | null;
+  raw: string | null;
+  reason: string | null;
+  occurred_at: string;
+  created_at: string;
+}
+
+/** Pendientes por completar (vacío si falta la migración 0005). */
+export async function loadInbox() {
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("inbox_items")
+    .select("*")
+    .eq("status", "pending")
+    .order("occurred_at", { ascending: false })
+    .limit(200);
+  return ((data ?? []) as InboxItem[]).map((i) => ({ ...i, amount: i.amount === null ? null : Number(i.amount) }));
+}
+
+/** Cuántas cosas esperan atención: pendientes + movimientos automáticos por revisar. */
+export async function pendingCount() {
+  const { supabase } = await requireUser();
+  const [{ count: inbox }, { count: review }] = await Promise.all([
+    supabase.from("inbox_items").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("transactions").select("id", { count: "exact", head: true }).eq("needs_review", true),
+  ]);
+  return (inbox ?? 0) + (review ?? 0);
 }

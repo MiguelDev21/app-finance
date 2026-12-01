@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { BottomNav, MobileTop, Sidebar } from "@/components/shell/nav";
 import { getUser } from "@/lib/supabase/server";
+import { pendingCount } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -10,12 +11,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const { data: profile } = await supabase.from("profiles").select("full_name, onboarded").eq("id", user.id).single();
   if (!profile?.onboarded) redirect("/bienvenida");
+  const pending = await pendingCount();
 
   return (
     <div className="flex min-h-dvh">
-      <Sidebar name={profile.full_name ?? user.email ?? ""} />
+      <Sidebar name={profile.full_name ?? user.email ?? ""} pending={pending} />
       <div className="min-w-0 flex-1">
-        <MobileTop />
+        <MobileTop pending={pending} />
         <main className="pb-safe mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6 lg:px-10 lg:pt-10">{children}</main>
       </div>
       <BottomNav />

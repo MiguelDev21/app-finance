@@ -305,15 +305,29 @@ export function ExtraGuide({
   intro,
   steps,
   fields,
+  fieldsAt,
+  open,
 }: {
   title: string;
   badge: string;
   intro: string;
   steps: string[];
   fields: { k: string; how: string; value?: string }[];
+  /** Índice del paso después del cual se muestran los campos (por defecto, el último). */
+  fieldsAt?: number;
+  open?: boolean;
 }) {
+  const at = fieldsAt ?? steps.length - 1;
+  const fieldList =
+    fields.length > 0 ? (
+      <ul className="space-y-2">
+        {fields.map((f) => (
+          <FieldRow key={f.k} k={f.k} how={f.how} value={f.value} />
+        ))}
+      </ul>
+    ) : null;
   return (
-    <details className="group min-w-0 rounded-card border border-border bg-surface">
+    <details open={open} className="group min-w-0 rounded-card border border-border bg-surface">
       <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-4 sm:p-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -331,14 +345,10 @@ export function ExtraGuide({
               <p>
                 <Rich text={s} />
               </p>
+              {i === at && fieldList}
             </Sub>
           ))}
         </ol>
-        <ul className="space-y-2">
-          {fields.map((f) => (
-            <FieldRow key={f.k} k={f.k} how={f.how} value={f.value} />
-          ))}
-        </ul>
       </div>
     </details>
   );

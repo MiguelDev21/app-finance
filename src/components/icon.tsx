@@ -1,4 +1,14 @@
 import {
+  Car,
+  Droplets,
+  Dumbbell,
+  Flame,
+  Music,
+  Receipt,
+  Shield,
+  Smartphone,
+  Tv,
+  Wifi,
   Briefcase,
   Bus,
   Circle,
@@ -71,4 +81,36 @@ function readableOn(hex: string) {
   const g = parseInt(h.slice(2, 4), 16);
   const b = parseInt(h.slice(4, 6), 16);
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#0F1A14" : "#FFFFFF";
+}
+
+// Íconos para pagos fijos
+export const BILL_ICONS: Record<string, LucideIcon> = {
+  receipt: Receipt,
+  home: Home,
+  wifi: Wifi,
+  smartphone: Smartphone,
+  zap: Zap,
+  droplets: Droplets,
+  flame: Flame,
+  tv: Tv,
+  music: Music,
+  car: Car,
+  shield: Shield,
+  dumbbell: Dumbbell,
+  "graduation-cap": GraduationCap,
+  "heart-pulse": HeartPulse,
+};
+
+export function BillIcon({ name, tone = "brand" }: { name?: string | null; tone?: "brand" | "done" | "late" }) {
+  const Icon = BILL_ICONS[name ?? "receipt"] ?? Receipt;
+  const tones = {
+    brand: "bg-brand/30 text-brand-ink dark:bg-brand/15 dark:text-brand",
+    done: "bg-income/15 text-income",
+    late: "bg-expense/15 text-expense",
+  };
+  return (
+    <span className={`inline-flex size-11 shrink-0 items-center justify-center rounded-2xl ${tones[tone]}`}>
+      <Icon className="size-5" />
+    </span>
+  );
 }

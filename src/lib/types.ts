@@ -137,3 +137,23 @@ export interface ParseRule {
   is_active: boolean;
   priority: number;
 }
+
+export interface RecurringBill {
+  id: string;
+  name: string;
+  amount: number;
+  due_day: number;
+  category_id: string | null;
+  account_id: string | null;
+  icon: string;
+  is_active: boolean;
+}
+
+export interface BillPayment {
+  id: string;
+  bill_id: string;
+  period: string; // YYYY-MM
+  amount: number;
+  transaction_id: string | null;
+  paid_at: string;
+}

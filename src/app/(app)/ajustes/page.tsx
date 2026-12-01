@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, CreditCard, LayoutGrid, LogOut, MessageSquareText, Smartphone } from "lucide-react";
+import { Bell, ChevronRight, CreditCard, LayoutGrid, LogOut, MessageSquareText, Smartphone } from "lucide-react";
 import { setInstitutionPriority } from "@/app/actions/accounts";
 import { InstitutionBadge } from "@/components/icon";
 import { ThemeToggle } from "@/components/theme";
@@ -47,6 +47,7 @@ export default async function Ajustes() {
           </Card>
           <Card className="p-2">
             <NavRow href="/ajustes/atajos" Icon={Smartphone} title={s.shortcuts} text={s.shortcutsSub} />
+            <NavRow href="/ajustes/notificaciones" Icon={Bell} title={s.notifications} text={s.notificationsSub} />
             <NavRow
               href="/ajustes/tarjetas"
               Icon={CreditCard}

@@ -5,9 +5,10 @@ import { DebtBars } from "@/components/charts";
 import { InstitutionBadge } from "@/components/icon";
 import { buttonClass } from "@/components/ui/button";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Progress } from "@/components/ui/card";
-import { loadCore, loadPlans } from "@/lib/data";
-import { daysUntil, formatDay, nextDateForDay, nextInstallmentDate } from "@/lib/dates";
-import { remainingPlanDebt, totals } from "@/lib/finance";
+import { BillsSection } from "@/components/bills-section";
+import { loadBills, loadCore, loadPlans } from "@/lib/data";
+import { daysUntil, formatDay, nextDateForDay, nextInstallmentDate, periodKey } from "@/lib/dates";
+import { billStatuses, remainingPlanDebt, totals } from "@/lib/finance";
 import { formatCOP, percent } from "@/lib/money";
 import type { Account, InstallmentPlan, Institution } from "@/lib/types";
 import { getDict, type Dict, type Lang } from "@/i18n";
@@ -19,7 +20,14 @@ export async function generateMetadata() {
 }
 
 export default async function Deudas() {
-  const [{ accounts, institutions }, plans, { t, lang }] = await Promise.all([loadCore(), loadPlans(), getT()]);
+  const period = periodKey();
+  const [{ accounts, institutions }, plans, { t, lang }, billData] = await Promise.all([
+    loadCore(),
+    loadPlans(),
+    getT(),
+    loadBills(period),
+  ]);
+  const bills = billStatuses(billData.bills, billData.payments, period);
   const d = t.debts;
   const tot = totals(accounts);
   const cards = accounts.filter((a) => a.type === "credit_card");
@@ -57,6 +65,8 @@ export default async function Deudas() {
           </Link>
         </Card>
       </section>
+
+      <BillsSection bills={bills} accounts={accounts} lang={lang} />
 
       {tot.debt > 0 && (
         <Card>

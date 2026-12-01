@@ -43,8 +43,17 @@ export async function createTransaction(_: ActionState, fd: FormData): Promise<A
   const { t } = await getT();
   const parsed = readTx(fd, t);
   if ("error" in parsed) return { error: parsed.error };
-  const { error } = await supabase.from("transactions").insert({ ...parsed.data, user_id: user.id, source: "manual" });
+  const inboxId = str(fd, "inbox_id");
+  const { data: created, error } = await supabase
+    .from("transactions")
+    .insert({ ...parsed.data, user_id: user.id, source: "manual" })
+    .select("id")
+    .single();
   if (error) return { error: error.message };
+  // Si venía de Pendientes, queda marcado como completado
+  if (inboxId && created) {
+    await supabase.from("inbox_items").update({ status: "done", transaction_id: created.id }).eq("id", inboxId);
+  }
   revalidatePath("/", "layout");
   redirect(str(fd, "redirect_to") ?? "/movimientos");
 }

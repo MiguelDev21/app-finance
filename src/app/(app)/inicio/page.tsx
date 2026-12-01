@@ -5,9 +5,9 @@ import { CategoryIcon, InstitutionBadge } from "@/components/icon";
 import { TxRow } from "@/components/tx-row";
 import { Badge, Card, CardHeader, EmptyState, Progress } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
-import { loadBudgets, loadCore, loadMonth, loadPlans } from "@/lib/data";
-import { formatDay, monthName, monthRange } from "@/lib/dates";
-import { byCategory, dailySeries, freeToSpend, monthFlow, totals, upcomingPayments } from "@/lib/finance";
+import { loadBills, loadBudgets, loadCore, loadMonth, loadPlans, pendingCount } from "@/lib/data";
+import { formatDay, monthName, monthRange, periodKey } from "@/lib/dates";
+import { billStatuses, byCategory, dailySeries, freeToSpend, monthFlow, totals, upcomingPayments } from "@/lib/finance";
 import { formatCOP, percent } from "@/lib/money";
 import { isDebt } from "@/lib/types";
 import { catName } from "@/i18n";
@@ -20,8 +20,10 @@ export async function generateMetadata() {
 }
 
 export default async function Inicio() {
-  const [{ supabase, profile, accounts, categories, institutions, myInstitutions }, txs, plans, budgets, { t, lang }] =
-    await Promise.all([loadCore(), loadMonth(), loadPlans(), loadBudgets(), getT()]);
+  const period = periodKey();
+  const [{ supabase, profile, accounts, categories, institutions, myInstitutions }, txs, plans, budgets, { t, lang }, billData] =
+    await Promise.all([loadCore(), loadMonth(), loadPlans(), loadBudgets(), getT(), loadBills(period)]);
+  const bills = billStatuses(billData.bills, billData.payments, period);
   // Tarjetas de Wallet detectadas sin vincular (si la migración 0003 no está, simplemente da 0)
   const { count: unlinkedCards } = await supabase
     .from("wallet_cards")
@@ -33,7 +35,13 @@ export default async function Inicio() {
   const tot = totals(accounts);
   const flow = monthFlow(txs, accounts);
   const cats = byCategory(txs, categories).map((c) => ({ ...c, name: catName(c.name, t) }));
-  const upcoming = upcomingPayments(accounts, plans, 35, { card: t.home.cardPayment, installment: t.home.installment });
+  const upcoming = upcomingPayments(
+    accounts,
+    plans,
+    35,
+    { card: t.home.cardPayment, installment: t.home.installment, bill: t.bills.label },
+    bills,
+  );
   const free = freeToSpend({
     expectedIncome: Number(profile.monthly_income),
     income: flow.income,
@@ -46,7 +54,7 @@ export default async function Inicio() {
   const lowUse = new Set(myInstitutions.filter((m) => m.priority === "poco_uso").map((m) => m.institution_id));
   const assetAccounts = accounts.filter((a) => !isDebt(a.type) && !(lowUse.has(a.institution_id ?? "") && a.balance === 0));
   const debtAccounts = accounts.filter((a) => isDebt(a.type) && a.balance > 0);
-  const review = txs.filter((x) => x.needs_review).length;
+  const review = await pendingCount();
   const firstName = profile.full_name?.split(" ")[0];
 
   return (
@@ -57,10 +65,10 @@ export default async function Inicio() {
       </div>
 
       {review > 0 && (
-        <Link href="/movimientos?revisar=1" className="flex items-center gap-3 rounded-2xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm">
+        <Link href="/pendientes" className="flex items-center gap-3 rounded-2xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm">
           <AlertTriangle className="size-5 text-debt" />
           <span className="flex-1">
-            <Rich text={t.home.toReview(review)} />
+            <Rich text={t.inbox.banner(review)} />
           </span>
           <ChevronRight className="size-4 text-muted" />
         </Link>
@@ -152,7 +160,7 @@ export default async function Inicio() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card>
-          <CardHeader title={t.home.upcoming} subtitle={t.home.upcomingSub} action={<CalendarClock className="size-5 text-muted" />} />
+          <CardHeader title={t.home.upcoming} subtitle={t.home.upcomingSub} action={<Link href="/deudas#fijos" aria-label={t.bills.section}><CalendarClock className="size-5 text-muted" /></Link>} />
           {upcoming.length === 0 ? (
             <p className="text-sm text-muted">{t.home.nothingDue}</p>
           ) : (
@@ -170,7 +178,7 @@ export default async function Inicio() {
                   <div className="text-right">
                     <p className="text-sm font-bold tabular-nums">{u.amount ? formatCOP(u.amount) : "—"}</p>
                     <Badge tone={u.inDays <= 3 ? "expense" : u.inDays <= 7 ? "debt" : "neutral"}>
-                      {t.common.inDays(u.inDays)}
+                      {u.inDays < 0 ? t.bills.overdue : t.common.inDays(u.inDays)}
                     </Badge>
                   </div>
                 </li>

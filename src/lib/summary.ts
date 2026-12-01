@@ -2,10 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getDict, isLang } from "@/i18n";
 import { numAccount, numTx } from "@/lib/data";
-import { formatDay, monthRange } from "@/lib/dates";
-import { freeToSpend, monthFlow, totals, upcomingPayments } from "@/lib/finance";
+import { formatDay, monthRange, periodKey } from "@/lib/dates";
+import { billStatuses, freeToSpend, monthFlow, totals, upcomingPayments } from "@/lib/finance";
 import { formatCOP, percent } from "@/lib/money";
-import type { InstallmentPlan } from "@/lib/types";
+import type { BillPayment, InstallmentPlan, RecurringBill } from "@/lib/types";
 
 /**
  * Resumen corto para el widget del iPhone (Scriptable) y futuros atajos.
@@ -25,6 +25,16 @@ export async function buildSummary(db: SupabaseClient, userId: string) {
       .lt("occurred_at", end.toISOString()),
     db.from("installment_plans").select("*").eq("user_id", userId).eq("status", "active"),
   ]);
+  const period = periodKey();
+  const [{ data: billRows }, { data: payRows }] = await Promise.all([
+    db.from("recurring_bills").select("*").eq("user_id", userId).eq("is_active", true),
+    db.from("bill_payments").select("*").eq("user_id", userId).eq("period", period),
+  ]);
+  const bills = billStatuses(
+    ((billRows ?? []) as RecurringBill[]).map((b) => ({ ...b, amount: Number(b.amount) })),
+    ((payRows ?? []) as BillPayment[]).map((p) => ({ ...p, amount: Number(p.amount) })),
+    period,
+  );
 
   const lang = isLang(loc?.locale) ? loc.locale : "es";
   const t = getDict(lang);
@@ -38,7 +48,13 @@ export async function buildSummary(db: SupabaseClient, userId: string) {
 
   const daysLeft = daysInMonth - today + 1;
   const flow = monthFlow(txs, accounts);
-  const upcoming = upcomingPayments(accounts, plans, 35, { card: t.home.cardPayment, installment: t.home.installment });
+  const upcoming = upcomingPayments(
+    accounts,
+    plans,
+    35,
+    { card: t.home.cardPayment, installment: t.home.installment, bill: t.bills.label },
+    bills,
+  );
   const free = freeToSpend({
     expectedIncome: Number(profile?.monthly_income ?? 0),
     income: flow.income,
@@ -73,7 +89,7 @@ export async function buildSummary(db: SupabaseClient, userId: string) {
           label: next.label,
           amountText: next.amount ? formatCOP(next.amount) : "",
           dateText: formatDay(next.date, lang),
-          inDaysText: t.common.inDays(next.inDays),
+          inDaysText: next.inDays < 0 ? t.bills.overdue : t.common.inDays(next.inDays),
         }
       : null,
     updatedAt: new Date().toISOString(),

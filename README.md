@@ -49,8 +49,8 @@ Con **Atajos del iPhone**, cada pago con **Apple Pay** llega a Pila con el monto
 <tr>
 <td valign="top">
 
-### 💳 Todas tus deudas
-**Tarjetas de crédito** (cupo usado, corte y pago), **Addi**, **Sistecrédito** y **créditos en efectivo**, con las cuotas que faltan y el **total que debes**.
+### 💳 Todas tus deudas y pagos fijos
+**Tarjetas de crédito**, **Addi**, **Sistecrédito** y **créditos**, más tus **pagos fijos** (arriendo, internet, celular) con los días que faltan y un toque para marcarlos pagados. Se reinician cada mes.
 
 </td>
 <td valign="top">
@@ -63,8 +63,8 @@ Elige los bancos que usas (**Nequi, Nu, Bancolombia, Falabella…**) y marca cu�
 <tr>
 <td valign="top">
 
-### 📊 Gráficas claras
-Gastos por categoría, la evolución del mes (ingresos contra gastos), deuda por entidad y presupuestos con alertas de “Ojo”.
+### 🔔 Te avisa a tiempo
+**Notificaciones push** cuando se registra un pago, recordatorios de pagos fijos, tarjetas y cuotas, y alerta cuando un presupuesto llega al 80 %. Además, **widget** en la pantalla de inicio.
 
 </td>
 <td valign="top">
@@ -105,6 +105,7 @@ flowchart LR
 | 🧮 | **Los saldos los calcula la base de datos** | Un trigger aplica, revierte y reaplica cada movimiento. |
 | 👯 | **Sin duplicados** | Si el mismo pago llega por Apple Pay y por SMS, se guarda una sola vez. |
 | 🟠 | **Lo dudoso queda “por revisar”** | Si no se reconoce la cuenta o la categoría, Pila te avisa. |
+| 📥 | **Nada se pierde** | Lo que no se puede registrar (Siri, mensajes raros, sin internet) queda en **Pendientes** para completarlo después. |
 
 ---
 
@@ -115,7 +116,7 @@ flowchart LR
 | **Apple Pay** | Automatización → *Transacción* (en iOS 26 aparece como *Wallet*) | `amount`, `merchant`, `card` |
 | **SMS del banco** | Automatización → *Mensaje* | `text`, `sender` |
 | **Notificaciones** | Automatización → *Notificación* (si tu iOS la tiene) | `title`, `text` |
-| **Siri** | Atajo manual | `amount`, `description` |
+| **Siri** | Atajo “Gasto en Pila” | `text` (“20 mil en almuerzo con Nequi”) |
 
 ```http
 POST /api/v1/ingest
@@ -129,7 +130,7 @@ Content-Type: application/json
 { "ok": true, "message": "Gasto $23.900 · Rappi · Nu" }
 ```
 
-> La guía paso a paso está dentro de la app, en **Ajustes → Atajos del iPhone**, donde cada persona crea su token.
+> La guía paso a paso está dentro de la app, en **Ajustes → Atajos del iPhone**, donde cada persona crea su token. Para armarlos y compartirlos con enlaces de iCloud, ver **[docs/ATAJOS.md](docs/ATAJOS.md)**.
 
 ---
 
@@ -144,7 +145,7 @@ npm run dev                  # → http://localhost:3000
 ```
 
 1. Crea un proyecto en **[Supabase](https://supabase.com)**.
-2. Ve a **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql), [`0002_grants.sql`](supabase/migrations/0002_grants.sql) y [`0003_idioma_y_wallet.sql`](supabase/migrations/0003_idioma_y_wallet.sql).
+2. Ve a **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql), [`0002_grants.sql`](supabase/migrations/0002_grants.sql) , [`0003_idioma_y_wallet.sql`](supabase/migrations/0003_idioma_y_wallet.sql), [`0004_pagos_fijos_y_push.sql`](supabase/migrations/0004_pagos_fijos_y_push.sql) y [`0005_pendientes.sql`](supabase/migrations/0005_pendientes.sql).
 3. Activa **Google** en *Authentication → Providers*. Es opcional: el enlace por correo funciona sin configurar nada.
 4. Despliega en **[Vercel](https://vercel.com)** con las mismas variables.
 
@@ -159,6 +160,10 @@ npm run dev                  # → http://localhost:3000
 | `SUPABASE_SERVICE_ROLE_KEY` | *Project Settings → API Keys* → **Secret key** (`sb_secret_…`) | 🔒 **Nunca** |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` en local, la URL de Vercel en producción | ✅ |
 | `NEXT_PUBLIC_ENABLE_APPLE` | `false` (Apple requiere Apple Developer Program) | ✅ |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Generada con el comando de [docs/SETUP.md](docs/SETUP.md#41-notificaciones-push-opcional-recomendado) | ✅ |
+| `VAPID_PRIVATE_KEY` | Generada con el mismo comando | 🔒 **Nunca** |
+| `VAPID_SUBJECT` | `mailto:tu-correo@…` | ✅ |
+| `CRON_SECRET` | Texto largo aleatorio (recordatorio diario) | 🔒 **Nunca** |
 
 ### 📲 Instalar en el iPhone
 

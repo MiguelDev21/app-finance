@@ -1,6 +1,6 @@
 // Cálculos del panel. Funciones puras, fáciles de probar.
-import { daysUntil, nextDateForDay, nextInstallmentDate } from "@/lib/dates";
-import { isDebt, type Account, type Category, type InstallmentPlan, type Transaction } from "@/lib/types";
+import { bogotaToday, daysUntil, dueDateThisMonth, nextDateForDay, nextInstallmentDate } from "@/lib/dates";
+import { isDebt, type Account, type BillPayment, type Category, type InstallmentPlan, type RecurringBill, type Transaction } from "@/lib/types";
 
 export function totals(accounts: Account[]) {
   const assets = accounts.filter((a) => !isDebt(a.type)).reduce((s, a) => s + a.balance, 0);
@@ -69,7 +69,30 @@ export interface UpcomingPayment {
   amount: number | null;
   date: Date;
   inDays: number;
-  kind: "card" | "plan";
+  kind: "card" | "plan" | "bill";
+}
+
+export interface BillStatus extends RecurringBill {
+  dueDate: Date;
+  inDays: number; // negativo = vencido
+  paid: BillPayment | null;
+}
+
+/** Estado de cada pago fijo en el mes actual: pagado o pendiente, y cuántos días faltan. */
+export function billStatuses(bills: RecurringBill[], payments: BillPayment[], period: string): BillStatus[] {
+  const today = bogotaToday();
+  return bills
+    .filter((b) => b.is_active)
+    .map((b) => {
+      const dueDate = dueDateThisMonth(b.due_day);
+      return {
+        ...b,
+        dueDate,
+        inDays: daysUntil(dueDate, today),
+        paid: payments.find((p) => p.bill_id === b.id && p.period === period) ?? null,
+      };
+    })
+    .sort((a, b) => Number(!!a.paid) - Number(!!b.paid) || a.due_day - b.due_day);
 }
 
 /** Próximos pagos: fechas límite de tarjetas y cuotas de Addi/Sistecrédito/créditos. */
@@ -77,12 +100,18 @@ export function upcomingPayments(
   accounts: Account[],
   plans: InstallmentPlan[],
   horizonDays = 45,
-  labels: { card: string; installment: (acc: string, n: number, total: number) => string } = {
+  labels: { card: string; installment: (acc: string, n: number, total: number) => string; bill?: string } = {
     card: "Pago tarjeta",
     installment: (acc, n, total) => `${acc} · cuota ${n}/${total}`,
   },
+  bills: BillStatus[] = [],
 ): UpcomingPayment[] {
   const out: UpcomingPayment[] = [];
+  // Pagos fijos del mes que aún no se han pagado (incluye vencidos: inDays negativo)
+  for (const b of bills) {
+    if (b.paid) continue;
+    out.push({ id: b.id, label: b.name, detail: labels.bill ?? "Pago fijo", amount: b.amount, date: b.dueDate, inDays: b.inDays, kind: "bill" });
+  }
   for (const a of accounts) {
     if (a.type === "credit_card" && a.due_day && a.balance > 0) {
       const date = nextDateForDay(a.due_day);

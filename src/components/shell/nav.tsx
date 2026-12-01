@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, CreditCard, Home, PieChart, Plus, Settings, Wallet } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeftRight, CreditCard, Home, Inbox, PieChart, Plus, Settings, Wallet } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -19,7 +20,16 @@ const NAV = [
 const isActive = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
 /** Barra lateral para tablet horizontal y escritorio. */
-export function Sidebar({ name }: { name: string }) {
+function CountBadge({ n }: { n: number }) {
+  if (!n) return null;
+  return (
+    <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-debt px-1.5 text-[11px] font-bold leading-5 text-white">
+      {n > 99 ? "99+" : n}
+    </span>
+  );
+}
+
+export function Sidebar({ name, pending = 0 }: { name: string; pending?: number }) {
   const path = usePathname();
   const { t } = useT();
   return (
@@ -46,6 +56,16 @@ export function Sidebar({ name }: { name: string }) {
             <Icon className="size-5" /> {t.nav[key]}
           </Link>
         ))}
+        <Link
+          href="/pendientes"
+          className={cn(
+            "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
+            isActive(path, "/pendientes") ? "bg-text text-bg" : "text-muted hover:bg-surface-2 hover:text-text",
+          )}
+        >
+          <Inbox className="size-5" /> {t.inbox.nav}
+          <CountBadge n={pending} />
+        </Link>
       </nav>
       <p className="truncate px-3 text-xs text-muted">{name}</p>
     </aside>
@@ -53,12 +73,54 @@ export function Sidebar({ name }: { name: string }) {
 }
 
 /** Barra inferior estilo app para iPhone, con botón central de registrar. */
+/**
+ * Detecta si el teclado del iPhone está abierto: un campo de texto tiene el foco
+ * o el área visible se encogió. Así la barra inferior se esconde y el teclado
+ * queda por encima de todo, como en una app nativa.
+ */
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const isTextField = (el: Element | null) =>
+      !!el &&
+      (el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        (el.tagName === "INPUT" &&
+          !["button", "submit", "checkbox", "radio", "range", "color", "file", "hidden"].includes((el as HTMLInputElement).type)) ||
+        (el as HTMLElement).isContentEditable);
+
+    const check = () => {
+      const vv = window.visualViewport;
+      const shrunk = vv ? window.innerHeight - vv.height > 120 : false;
+      setOpen(isTextField(document.activeElement) || shrunk);
+    };
+    const onFocusOut = () => setTimeout(check, 50); // espera a que el foco pase al siguiente campo
+
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", onFocusOut);
+    window.visualViewport?.addEventListener("resize", check);
+    return () => {
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", onFocusOut);
+      window.visualViewport?.removeEventListener("resize", check);
+    };
+  }, []);
+  return open;
+}
+
 export function BottomNav() {
   const path = usePathname();
   const { t } = useT();
+  const keyboardOpen = useKeyboardOpen();
   const items = [NAV[0], NAV[1], null, NAV[3], NAV[5]];
   return (
-    <nav className="bottom-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/90 backdrop-blur-xl lg:hidden">
+    <nav
+      aria-hidden={keyboardOpen}
+      className={cn(
+        "bottom-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/90 backdrop-blur-xl transition-transform duration-200 lg:hidden",
+        keyboardOpen && "pointer-events-none invisible translate-y-full",
+      )}
+    >
       <ul className="mx-auto grid max-w-lg grid-cols-5 items-end px-2 pt-2">
         {items.map((item, i) =>
           item === null ? (
@@ -92,7 +154,7 @@ export function BottomNav() {
 }
 
 /** Encabezado móvil con logo. */
-export function MobileTop() {
+export function MobileTop({ pending = 0 }: { pending?: number }) {
   const { t } = useT();
   return (
     <header className="pt-safe sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-xl lg:hidden">
@@ -100,9 +162,19 @@ export function MobileTop() {
         <Link href="/inicio">
           <Logo className="scale-90 origin-left" />
         </Link>
-        <Link href="/cuentas" className="rounded-full p-2 text-muted hover:text-text" aria-label={t.nav.accounts}>
-          <Wallet className="size-5" />
-        </Link>
+        <div className="flex items-center gap-1">
+          <Link href="/pendientes" className="relative rounded-full p-2 text-muted hover:text-text" aria-label={t.inbox.nav}>
+            <Inbox className="size-5" />
+            {pending > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-debt px-1 text-[10px] font-bold leading-5 text-white">
+                {pending > 99 ? "99+" : pending}
+              </span>
+            )}
+          </Link>
+          <Link href="/cuentas" className="rounded-full p-2 text-muted hover:text-text" aria-label={t.nav.accounts}>
+            <Wallet className="size-5" />
+          </Link>
+        </div>
       </div>
     </header>
   );

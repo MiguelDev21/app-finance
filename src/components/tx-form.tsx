@@ -23,6 +23,7 @@ export function TxForm({
   defaultAccountId,
   tx,
   payDebtId,
+  prefill,
 }: {
   accounts: Account[];
   categories: Category[];
@@ -30,9 +31,20 @@ export function TxForm({
   defaultAccountId?: string | null;
   tx?: Transaction;
   payDebtId?: string;
+  /** Datos de un pendiente (Siri, SMS no entendido…) para completarlo. */
+  prefill?: {
+    inboxId: string;
+    amount: number | null;
+    type: "expense" | "income";
+    merchant: string | null;
+    note: string | null;
+    occurred_at: string;
+    accountId?: string | null;
+    categoryId?: string | null;
+  };
 }) {
-  const [type, setType] = useState<TxType>(tx?.type ?? (payDebtId ? "debt_payment" : "expense"));
-  const [categoryId, setCategoryId] = useState<string | null>(tx?.category_id ?? null);
+  const [type, setType] = useState<TxType>(tx?.type ?? prefill?.type ?? (payDebtId ? "debt_payment" : "expense"));
+  const [categoryId, setCategoryId] = useState<string | null>(tx?.category_id ?? prefill?.categoryId ?? null);
   const [toAccount, setToAccount] = useState(tx?.to_account_id ?? payDebtId ?? "");
   const [state, action, pending] = useActionState(tx ? updateTransaction : createTransaction, null);
   const { t } = useT();
@@ -52,6 +64,12 @@ export function TxForm({
   return (
     <form action={action} className="space-y-5">
       {tx && <input type="hidden" name="id" value={tx.id} />}
+      {prefill && (
+        <>
+          <input type="hidden" name="inbox_id" value={prefill.inboxId} />
+          <input type="hidden" name="redirect_to" value="/pendientes" />
+        </>
+      )}
       <input type="hidden" name="type" value={type} />
 
       <div className="grid grid-cols-4 gap-1 rounded-2xl bg-surface-2 p-1">
@@ -73,11 +91,11 @@ export function TxForm({
         ))}
       </div>
 
-      <MoneyInput name="amount" defaultValue={tx?.amount} required large autoFocus={!tx} />
+      <MoneyInput name="amount" defaultValue={tx?.amount ?? prefill?.amount} required large autoFocus={!tx && !prefill?.amount} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={fromLabel}>
-          <Select name="account_id" defaultValue={tx?.account_id ?? defaultAccountId ?? ""} required>
+          <Select name="account_id" defaultValue={tx?.account_id ?? prefill?.accountId ?? defaultAccountId ?? ""} required>
             <option value="" disabled>
               {t.common.choose}
             </option>
@@ -135,17 +153,17 @@ export function TxForm({
       <div className="grid gap-4 sm:grid-cols-2">
         {type === "expense" && (
           <Field label={t.tx.merchant}>
-            <Input name="merchant" defaultValue={tx?.merchant ?? ""} placeholder={t.tx.merchantPh} />
+            <Input name="merchant" defaultValue={tx?.merchant ?? prefill?.merchant ?? ""} placeholder={t.tx.merchantPh} />
           </Field>
         )}
         <Field label={t.tx.note}>
-          <Input name="description" defaultValue={tx?.description ?? ""} placeholder={t.tx.notePh} />
+          <Input name="description" defaultValue={tx?.description ?? prefill?.note ?? ""} placeholder={t.tx.notePh} />
         </Field>
         <Field label={t.tx.date}>
           <Input
             name="occurred_at"
             type="datetime-local"
-            defaultValue={toDateInput(tx ? new Date(tx.occurred_at) : new Date())}
+            defaultValue={toDateInput(tx ? new Date(tx.occurred_at) : prefill ? new Date(prefill.occurred_at) : new Date())}
           />
         </Field>
       </div>

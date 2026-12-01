@@ -1,16 +1,31 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { guessCategory } from "@/lib/categorize";
 import { numAccount } from "@/lib/data";
 import { formatCOP, parseAmount } from "@/lib/money";
 import { parseMessage } from "@/lib/parsers";
-import { getDict, isLang } from "@/i18n";
+import { parseSpoken } from "@/lib/spoken";
+import { catName, getDict, isLang } from "@/i18n";
+import { monthRange } from "@/lib/dates";
+import { notifyPrefs, sendPush } from "@/lib/push";
 import { isDebt, type Account, type Category, type ParseRule, type TxSource, type TxType } from "@/lib/types";
 
+type Common = { date?: string; client_id?: string };
 export type IngestPayload =
-  | { kind: "wallet"; amount: unknown; merchant?: string; card?: string; name?: string; date?: string }
-  | { kind: "sms" | "notification"; text: string; sender?: string; title?: string; date?: string }
-  | { kind: "quick"; amount: unknown; description?: string; account?: string; type?: "expense" | "income"; date?: string };
+  | ({ kind: "wallet"; amount: unknown; merchant?: string; card?: string; name?: string } & Common)
+  | ({ kind: "sms" | "notification"; text: string; sender?: string; title?: string } & Common)
+  | ({
+      kind: "quick";
+      /** Frase completa dictada a Siri: "20 mil en almuerzo con Nequi". Alternativa a amount + description. */
+      text?: string;
+      amount?: unknown;
+      description?: string;
+      account?: string;
+      type?: "expense" | "income";
+      /** true = mandarlo a Pendientes en vez de registrarlo (por defecto se registra de una vez) */
+      queue?: boolean;
+    } & Common);
 
 export interface IngestResult {
   ok: boolean;
@@ -18,14 +33,32 @@ export interface IngestResult {
   message: string; // texto corto que el atajo muestra como notificación
   id?: string;
   duplicate?: boolean;
+  queued?: boolean; // quedó en la bandeja de Pendientes
 }
 
 const DEDUPE_MINUTES = 20;
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
 /**
+ * Huella de un envío que viene de la cola sin conexión (trae fecha).
+ * Si el atajo lo reenvía, se reconoce y no se registra dos veces.
+ */
+function fingerprint(p: IngestPayload) {
+  if (p.client_id) return String(p.client_id).slice(0, 120);
+  if (!p.date) return null;
+  const parts =
+    p.kind === "wallet"
+      ? [p.kind, p.date, String(p.amount ?? ""), p.merchant ?? "", p.card ?? ""]
+      : p.kind === "quick"
+        ? [p.kind, p.date, String(p.amount ?? ""), p.description ?? "", p.text ?? ""]
+        : [p.kind, p.date, p.text ?? ""];
+  return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 40);
+}
+
+/**
  * Registra un movimiento que llega desde Atajos.
  * Usa el cliente admin (sin RLS), así que TODA consulta filtra por userId.
+ * Regla de oro: NADA se pierde. Lo que no se puede registrar va a la bandeja de Pendientes.
  */
 export async function ingest(db: SupabaseClient, userId: string, p: IngestPayload): Promise<IngestResult> {
   const [{ data: accRows }, { data: catRows }, { data: profile }, { data: ruleRows }] = await Promise.all([
@@ -40,7 +73,65 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   const t = getDict(isLang(loc?.locale) ? loc.locale : "es");
   const categories = (catRows ?? []) as Category[];
   const fallback = accounts.find((a) => a.id === profile?.default_account_id) ?? accounts.find((a) => !isDebt(a.type));
-  if (!fallback) return { ok: false, status: 422, message: t.ingest.noAccount };
+  const clientId = fingerprint(p);
+  const occurred_at = parseDate(p.date) ?? new Date();
+
+  // ¿Ya llegó antes (reenvío de la cola sin conexión)?
+  if (clientId) {
+    const [{ data: txDup }, { data: inDup }] = await Promise.all([
+      db.from("transactions").select("id").eq("user_id", userId).eq("client_id", clientId).limit(1),
+      db.from("inbox_items").select("id").eq("user_id", userId).eq("client_id", clientId).limit(1),
+    ]);
+    if ((txDup && txDup.length) || (inDup && inDup.length)) {
+      return { ok: true, status: 200, duplicate: true, id: txDup?.[0]?.id, message: t.inbox.alreadyHad };
+    }
+  }
+
+  /** Guarda en la bandeja de Pendientes. Si la tabla aún no existe (falta 0005), devuelve null. */
+  const toInbox = async (fields: {
+    reason: string;
+    amount?: number | null;
+    type?: "expense" | "income";
+    merchant?: string | null;
+    note?: string | null;
+    card?: string | null;
+    raw?: string | null;
+    source: string;
+  }): Promise<IngestResult | null> => {
+    const { data, error } = await db
+      .from("inbox_items")
+      .insert({
+        user_id: userId,
+        source: fields.source,
+        reason: fields.reason,
+        amount: fields.amount ?? null,
+        type: fields.type ?? "expense",
+        merchant: fields.merchant ?? null,
+        note: fields.note ?? null,
+        card: fields.card ?? null,
+        raw: fields.raw ?? null,
+        client_id: clientId,
+        occurred_at: occurred_at.toISOString(),
+      })
+      .select("id")
+      .single();
+    if (error || !data) return null;
+    const what = fields.amount ? formatCOP(fields.amount) : (fields.merchant ?? fields.note ?? "");
+    return { ok: true, status: 202, queued: true, id: data.id, message: t.inbox.savedPending(what) };
+  };
+
+  // ───── Siri: si se pide explícitamente, va a Pendientes; si no, se registra de una vez (abajo)
+  if (p.kind === "quick" && p.queue) {
+    const sp = p.text ? parseSpoken(p.text) : null;
+    const queued = await toInbox({
+      reason: "manual",
+      source: "siri",
+      amount: sp?.amount ?? parseAmount(p.amount),
+      type: sp?.income || p.type === "income" ? "income" : "expense",
+      note: clean(sp?.description ?? p.description ?? p.text),
+    });
+    if (queued) return queued;
+  }
 
   let amount: number | null = null;
   let type: TxType = "expense";
@@ -51,6 +142,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   let raw: string | null = null;
   let confident = true;
   let walletCard: string | null = null;
+  let siriDirect = false;
 
   if (p.kind === "wallet") {
     source = "wallet";
@@ -62,16 +154,32 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     raw = [p.card, p.merchant, p.name, String(p.amount ?? "")].filter(Boolean).join(" · ");
   } else if (p.kind === "quick") {
     source = "siri";
-    amount = parseAmount(p.amount);
-    type = p.type === "income" ? "income" : "expense";
-    description = clean(p.description);
+    // Frase dictada ("20 mil en almuerzo con Nequi") o campos separados (monto + descripción)
+    const sp = p.text ? parseSpoken(p.text) : null;
+    amount = sp?.amount ?? parseAmount(p.amount) ?? (p.description ? parseSpoken(p.description).amount : null);
+    type = p.type === "income" || sp?.income ? "income" : "expense";
+    description = clean(sp?.description ?? p.description ?? p.text);
     merchant = description;
-    account = p.account ? accounts.find((a) => norm(a.name).includes(norm(p.account!))) : undefined;
+    raw = p.text ? clean(p.text) : null;
+    account = findAccountByHint(accounts, p.account ?? sp?.accountHint ?? null);
+    // Lo dictado es intencional: no queda "por revisar" (salvo que falte el monto, que va a Pendientes)
+    siriDirect = true;
+    if (!amount) {
+      return (
+        (await toInbox({ reason: "siri", source: "siri", note: clean(p.text ?? p.description), raw })) ?? {
+          ok: false,
+          status: 422,
+          message: t.ingest.invalidAmount,
+        }
+      );
+    }
   } else {
     source = p.kind;
     raw = [p.title, p.text].filter(Boolean).join("\n");
     const parsed = parseMessage(`${p.sender ?? ""} ${raw}`, (ruleRows ?? []) as ParseRule[]);
-    if (!parsed) return { ok: false, status: 422, message: t.ingest.noAmount };
+    if (!parsed) {
+      return (await toInbox({ reason: "unreadable", source, raw })) ?? { ok: false, status: 422, message: t.ingest.noAmount };
+    }
     amount = parsed.amount;
     type = parsed.type;
     merchant = parsed.merchant;
@@ -84,9 +192,25 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     if (!account) confident = false;
   }
 
-  if (!amount) return { ok: false, status: 422, message: t.ingest.invalidAmount };
+  if (!amount) {
+    return (
+      (await toInbox({ reason: "no_amount", source, merchant, card: walletCard, raw })) ?? {
+        ok: false,
+        status: 422,
+        message: t.ingest.invalidAmount,
+      }
+    );
+  }
   account ??= fallback;
-  const occurred_at = parseDate(p.date) ?? new Date();
+  if (!account) {
+    return (
+      (await toInbox({ reason: "no_account", source, amount, type: type === "income" ? "income" : "expense", merchant, card: walletCard, raw })) ?? {
+        ok: false,
+        status: 422,
+        message: t.ingest.noAccount,
+      }
+    );
+  }
 
   // Evita duplicados: el mismo pago puede llegar por Apple Pay Y por SMS del banco.
   if (source !== "siri") {
@@ -108,9 +232,15 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     }
   }
 
-  const category_id = guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, type === "income" ? "income" : "expense");
+  const kind = type === "income" ? "income" : "expense";
+  let category_id = guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, kind);
+  if (!category_id && siriDirect) {
+    // Siri sin categoría clara: "Otros gastos" / "Ingreso extra" para no dejarlo por revisar
+    const pool = categories.filter((c) => c.kind === kind).sort((a, b) => b.sort - a.sort);
+    category_id = (kind === "income" ? pool.find((c) => c.name === "Ingreso extra") : pool[0])?.id ?? null;
+  }
 
-  // Record<string, unknown> para poder agregar wallet_card sin que el tipado de Supabase lo rechace.
+  // Record<string, unknown> para poder agregar columnas opcionales sin que el tipado de Supabase lo rechace.
   const row: Record<string, unknown> = {
     user_id: userId,
     type,
@@ -122,27 +252,118 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     occurred_at: occurred_at.toISOString(),
     source,
     raw,
-    needs_review: !confident || !category_id,
+    needs_review: siriDirect ? false : !confident || !category_id,
   };
-  // Con la migración 0003 guardamos también el nombre de la tarjeta de Wallet.
-  const withCard: Record<string, unknown> = walletCard ? { ...row, wallet_card: walletCard } : row;
-  let { data, error } = await db.from("transactions").insert(withCard).select("id").single();
-  if (error && walletCard) {
+  // Columnas de migraciones 0003 (wallet_card) y 0005 (client_id). Si faltan, se guarda sin ellas.
+  const full: Record<string, unknown> = { ...row };
+  if (walletCard) full.wallet_card = walletCard;
+  if (clientId) full.client_id = clientId;
+  let { data, error } = await db.from("transactions").insert(full).select("id").single();
+  if (error && (walletCard || clientId)) {
     ({ data, error } = await db.from("transactions").insert(row).select("id").single());
   }
   if (walletCard) {
     // Aprende la tarjeta (si la tabla no existe todavía, se ignora)
-    await db.rpc("touch_wallet_card", { p_user: userId, p_name: walletCard, p_account: account.id === fallback.id && !confident ? null : account.id });
+    await db.rpc("touch_wallet_card", { p_user: userId, p_name: walletCard, p_account: account.id === fallback?.id && !confident ? null : account.id });
   }
 
-  if (error || !data) return { ok: false, status: 500, message: t.ingest.saveFailed };
+  if (error || !data) {
+    // Último recurso: que no se pierda
+    return (
+      (await toInbox({ reason: "save_failed", source, amount, type: type === "income" ? "income" : "expense", merchant, card: walletCard, raw })) ?? {
+        ok: false,
+        status: 500,
+        message: t.ingest.saveFailed,
+      }
+    );
+  }
   const label = type === "income" ? t.ingest.income : t.ingest.expense;
-  return {
-    ok: true,
-    status: 201,
-    id: data.id,
-    message: `${label} ${formatCOP(amount)}${merchant ? ` · ${merchant}` : ""} · ${account.name}`,
+  const message = `${label} ${formatCOP(amount)}${merchant ? ` · ${merchant}` : ""} · ${account.name}`;
+
+  // Notificaciones push (si están activadas). Nunca bloquean el registro.
+  try {
+    const prefs = await notifyPrefs(db, userId);
+    if (prefs.tx) {
+      await sendPush(db, userId, { title: "Pila", body: t.push.newTx(message), url: `/movimientos/${data.id}`, tag: `tx-${data.id}` });
+    }
+    if (prefs.budget && type === "expense" && category_id) {
+      await budgetAlert(db, userId, category_id, amount, categories, t);
+    }
+  } catch (e) {
+    console.error("[ingest] push", e);
+  }
+
+  return { ok: true, status: 201, id: data.id, message };
+}
+
+/**
+ * Lee un lote enviado por la cola sin conexión del atajo: texto con varios objetos JSON
+ * (uno por línea, o en varias líneas). Tolera líneas vacías, basura y objetos dañados
+ * sin perder los demás.
+ */
+export function parseBatch(text: string): unknown[] {
+  const out: unknown[] = [];
+  const tryParse = (s: string) => {
+    try {
+      const v = JSON.parse(s);
+      if (v && typeof v === "object" && !Array.isArray(v)) {
+        out.push(v);
+        return true;
+      }
+    } catch {
+      /* no es JSON completo todavía */
+    }
+    return false;
   };
+  let buf = "";
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("{")) {
+      // Empieza un objeto nuevo: si el anterior quedó incompleto, se descarta (no arrastra a los demás)
+      buf = tryParse(line) ? "" : line;
+      continue;
+    }
+    if (buf) {
+      buf += "\n" + line;
+      if (tryParse(buf)) buf = "";
+      continue;
+    }
+    // Línea suelta: puede traer un objeto en medio de texto
+    for (const obj of line.match(/\{[^{}]*\}/g) ?? []) tryParse(obj);
+  }
+  return out;
+}
+
+/** Avisa si con este gasto el presupuesto de la categoría pasó el 80 % o se superó. */
+async function budgetAlert(
+  db: SupabaseClient,
+  userId: string,
+  categoryId: string,
+  amount: number,
+  categories: Category[],
+  t: ReturnType<typeof getDict>,
+) {
+  const { data: budget } = await db.from("budgets").select("amount").eq("user_id", userId).eq("category_id", categoryId).maybeSingle();
+  if (!budget) return;
+  const limit = Number(budget.amount);
+  const { start, end } = monthRange();
+  const { data: rows } = await db
+    .from("transactions")
+    .select("amount")
+    .eq("user_id", userId)
+    .eq("type", "expense")
+    .eq("category_id", categoryId)
+    .gte("occurred_at", start.toISOString())
+    .lt("occurred_at", end.toISOString());
+  const spent = (rows ?? []).reduce((s: number, r: { amount: number | string }) => s + Number(r.amount), 0);
+  const before = spent - amount;
+  const name = catName(categories.find((c) => c.id === categoryId)?.name, t);
+  if (before <= limit && spent > limit) {
+    await sendPush(db, userId, { title: "Pila ⚠️", body: t.push.budgetOver(name, formatCOP(spent - limit)), url: "/presupuestos", tag: `budget-${categoryId}` });
+  } else if (before < limit * 0.8 && spent >= limit * 0.8) {
+    await sendPush(db, userId, { title: "Pila", body: t.push.budget80(name, Math.round((spent / limit) * 100)), url: "/presupuestos", tag: `budget-${categoryId}` });
+  }
 }
 
 const clean = (s?: string | null) => (s && s.trim() ? s.trim().slice(0, 120) : null);
@@ -156,6 +377,19 @@ function matchWalletCard(accounts: Account[], card?: string) {
     accounts.find((a) => a.last4 && c.includes(a.last4)) ??
     accounts.find((a) => c.includes(norm(a.name)))
   );
+}
+
+/** Cuenta mencionada al dictar: "con Nequi", "con la Nu", "en efectivo". */
+function findAccountByHint(accounts: Account[], hint: string | null) {
+  if (!hint) return undefined;
+  const h = norm(hint);
+  if (/^(efectivo|cash)$/.test(h)) return accounts.find((a) => a.type === "cash");
+  const exact = accounts.find((a) => norm(a.name) === h || a.wallet_names?.some((w) => norm(w) === h));
+  if (exact) return exact;
+  // Coincidencia por palabra: "nu" no debe casar con "nequi"
+  const re = new RegExp(`\\b${h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+  const candidates = accounts.filter((a) => re.test(norm(a.name)) || (a.institution_id && re.test(norm(a.institution_id))));
+  return candidates.find((a) => !isDebt(a.type)) ?? candidates[0];
 }
 
 function pickByInstitution(accounts: Account[], institutionId: string | null, isCredit: boolean) {

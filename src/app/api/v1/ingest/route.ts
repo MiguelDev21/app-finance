@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
-import { ingest, type IngestPayload } from "@/lib/ingest";
+import { getDict, isLang } from "@/i18n";
+import { ingest, parseBatch, type IngestPayload } from "@/lib/ingest";
 import { createAdminClient } from "@/lib/supabase/server";
 import { hashToken, readBearer } from "@/lib/tokens";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const KINDS = ["wallet", "sms", "notification", "quick"];
 
 /**
  * Endpoint para Atajos de iPhone.
@@ -16,9 +20,9 @@ export const dynamic = "force-dynamic";
  * Responde { ok, message } — el atajo puede mostrar `message` como notificación.
  */
 export async function POST(req: Request) {
-  let body: IngestPayload & { token?: unknown };
+  let body: IngestPayload & { token?: unknown; batch?: unknown; items?: unknown };
   try {
-    body = (await req.json()) as IngestPayload & { token?: unknown };
+    body = (await req.json()) as IngestPayload & { token?: unknown; batch?: unknown; items?: unknown };
   } catch {
     return NextResponse.json({ ok: false, message: "JSON inválido" }, { status: 400 });
   }
@@ -39,7 +43,32 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (!tok) return NextResponse.json({ ok: false, message: "Código de conexión inválido o revocado" }, { status: 401 });
 
-  if (!body || !["wallet", "sms", "notification", "quick"].includes(body.kind)) {
+  // ───── Lote de la cola sin conexión: { token, batch: "<texto con objetos JSON>" } o { token, items: [...] }
+  const batchItems = Array.isArray(body?.items) ? body.items : typeof body?.batch === "string" ? parseBatch(body.batch) : null;
+  if (batchItems) {
+    const valid = batchItems
+      .filter((x): x is IngestPayload => !!x && typeof x === "object" && KINDS.includes((x as { kind?: string }).kind ?? ""))
+      .slice(0, 100);
+    let created = 0;
+    let queued = 0;
+    let skipped = 0;
+    for (const item of valid) {
+      try {
+        const r = await ingest(db, tok.user_id, item);
+        if (r.duplicate) skipped++;
+        else if (r.queued) queued++;
+        else if (r.ok) created++;
+      } catch (e) {
+        console.error("[ingest] lote", e);
+      }
+    }
+    await db.from("api_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", tok.id);
+    const { data: loc } = await db.from("profiles").select("locale").eq("id", tok.user_id).maybeSingle();
+    const t = getDict(isLang(loc?.locale) ? loc.locale : "es");
+    return NextResponse.json({ ok: true, created, queued, skipped, message: t.inbox.batchResult(created, queued, skipped) });
+  }
+
+  if (!body || !KINDS.includes(body.kind)) {
     return NextResponse.json({ ok: false, message: "kind debe ser wallet, sms, notification o quick" }, { status: 400 });
   }
   if ((body.kind === "sms" || body.kind === "notification") && (typeof body.text !== "string" || body.text.length > 2000)) {
@@ -49,7 +78,7 @@ export async function POST(req: Request) {
   const result = await ingest(db, tok.user_id, body);
   await db.from("api_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", tok.id);
   return NextResponse.json(
-    { ok: result.ok, message: result.message, id: result.id, duplicate: result.duplicate ?? false },
+    { ok: result.ok, message: result.message, id: result.id, duplicate: result.duplicate ?? false, queued: result.queued ?? false },
     { status: result.status },
   );
 }

@@ -69,3 +69,22 @@ export function toDateInput(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/** Periodo del mes en hora de Colombia: "2026-12". Los pagos fijos se reinician cada periodo. */
+export function periodKey(date = new Date()) {
+  const { year, month } = bogotaYearMonth(date);
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+/** Fecha de vencimiento de un día del mes dentro del mes actual (ajusta meses cortos). */
+export function dueDateThisMonth(day: number, from = new Date()) {
+  const { year, month } = bogotaYearMonth(from);
+  const last = new Date(year, month, 0).getDate();
+  return new Date(year, month - 1, Math.min(day, last));
+}
+
+/** Hoy en hora de Colombia, a medianoche local del servidor (para comparar fechas). */
+export function bogotaToday() {
+  const { year, month, day } = bogotaYearMonth();
+  return new Date(year, month - 1, day);
+}
