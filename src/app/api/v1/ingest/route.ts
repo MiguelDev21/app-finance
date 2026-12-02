@@ -11,6 +11,33 @@ export const maxDuration = 60;
 const KINDS = ["wallet", "sms", "notification", "quick"];
 
 /**
+ * Atajos a veces manda la notificación o el mensaje completo (un objeto) en vez del texto,
+ * p. ej. si en el campo queda "Shortcut Input". Lo convertimos a texto en vez de rechazarlo.
+ */
+function asText(v: unknown, depth = 0): string {
+  if (typeof v === "string") return v;
+  if (v == null || depth > 3) return "";
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) return v.map((x) => asText(x, depth + 1)).filter(Boolean).join("\n");
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    const get = (...keys: string[]) => {
+      for (const k of Object.keys(o)) if (keys.includes(k.toLowerCase())) return asText(o[k], depth + 1);
+      return "";
+    };
+    const main = get("body", "message", "text", "content", "cuerpo", "mensaje", "subtitle");
+    const head = get("title", "titulo", "título");
+    if (main || head) return [head, main].filter(Boolean).join("\n");
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
+/**
  * Endpoint para Atajos de iPhone.
  *   POST /api/v1/ingest
  *   Token: encabezado "Authorization: Bearer pila_xxx" o campo "token" en el JSON.
@@ -71,8 +98,18 @@ export async function POST(req: Request) {
   if (!body || !KINDS.includes(body.kind)) {
     return NextResponse.json({ ok: false, message: "kind debe ser wallet, sms, notification o quick" }, { status: 400 });
   }
-  if ((body.kind === "sms" || body.kind === "notification") && (typeof body.text !== "string" || body.text.length > 2000)) {
-    return NextResponse.json({ ok: false, message: "Texto inválido" }, { status: 400 });
+  if (body.kind === "sms" || body.kind === "notification") {
+    const b = body as { text: unknown; title?: unknown; sender?: unknown };
+    const text = asText(b.text).slice(0, 2000);
+    const title = asText(b.title).slice(0, 300);
+    const sender = asText(b.sender).slice(0, 120);
+    // Si el texto repite el título (pasa cuando llega el objeto completo), no lo duplicamos
+    b.text = title && text.startsWith(title) ? text.slice(title.length).trim() : text;
+    b.title = title || undefined;
+    b.sender = sender || undefined;
+    if (!b.text && !b.title) {
+      return NextResponse.json({ ok: false, message: "No llegó el texto del aviso" }, { status: 400 });
+    }
   }
 
   const result = await ingest(db, tok.user_id, body);
