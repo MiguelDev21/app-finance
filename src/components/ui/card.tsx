@@ -1,7 +1,16 @@
 import { cn } from "@/lib/cn";
 
 export function Card({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("min-w-0 rounded-card border border-border bg-surface p-4 sm:p-5", className)} {...p} />;
+  // Si la tarjeta trae su propio fondo (p. ej. bg-hero), no se le pone el de superficie:
+  // sin esto, en modo claro el fondo blanco ganaba y el texto claro no se veía.
+  const ownBg = /(^|\s)bg-/.test(className ?? "");
+  const hero = /(^|\s)bg-hero\b/.test(className ?? "");
+  return (
+    <div
+      className={cn("min-w-0 rounded-card p-4 sm:p-5", !hero && "border border-border", !ownBg && "bg-surface", className)}
+      {...p}
+    />
+  );
 }
 
 export function CardHeader({

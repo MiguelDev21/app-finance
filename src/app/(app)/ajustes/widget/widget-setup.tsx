@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { Check, Copy, Download, Lightbulb } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Copy, Download, Lightbulb, Share } from "lucide-react";
+import { getMyCode } from "@/app/actions/settings";
 import { MyCodeCard } from "@/components/my-code";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,15 +33,46 @@ export function WidgetSetup({ site }: { site: string }) {
   const [token, setTokenState] = useState<string | null>(null);
   const setToken = useCallback((v: string) => setTokenState(v), []);
   const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
   const script = token ? widgetScript(site, token, w.error) : "";
+
+  // El script no depende solo del paso 2: si ya tienes código, se busca de una vez.
+  useEffect(() => {
+    setCanShare(typeof navigator.share === "function");
+    getMyCode()
+      .then((c) => c.token && setTokenState((cur) => cur ?? c.token))
+      .catch(() => {});
+  }, []);
+
+  const done = () => {
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(script);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      return done();
     } catch {
-      /* seleccionar a mano */
+      // Safari a veces no deja usar el portapapeles moderno: plan B con el cuadro de texto
+    }
+    const el = area.current;
+    if (el) {
+      el.focus();
+      el.select();
+      el.setSelectionRange(0, script.length);
+      if (document.execCommand?.("copy")) return done();
+    }
+    setManual(true); // queda seleccionado: el usuario toca "Copiar" en el menú de iOS
+  };
+
+  const share = async () => {
+    try {
+      await navigator.share({ text: script });
+    } catch {
+      /* canceló */
     }
   };
 
@@ -106,12 +138,22 @@ export function WidgetSetup({ site }: { site: string }) {
                   {copied ? <Check className="size-5 text-income" /> : <Copy className="size-5" />}
                   {copied ? t.common.copied : `${t.common.copy} · ${w.s3Label}`}
                 </Button>
-                <pre className="max-h-40 overflow-auto rounded-2xl bg-surface-2 p-3 font-mono text-[11px] leading-snug text-muted">
-                  {script}
-                </pre>
+                {canShare && (
+                  <Button type="button" variant="outline" className="w-full" onClick={share}>
+                    <Share className="size-4" /> {w.shareScript}
+                  </Button>
+                )}
+                {manual && <p className="text-sm font-medium text-debt">{w.manualCopy}</p>}
+                <textarea
+                  ref={area}
+                  readOnly
+                  value={script}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="h-40 w-full resize-none rounded-2xl bg-surface-2 p-3 font-mono text-[11px] leading-snug text-muted"
+                />
               </div>
             ) : (
-              <p className="text-sm text-muted">{w.s3Pending}</p>
+              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">{w.s3Pending}</p>
             )}
           </Step>
 

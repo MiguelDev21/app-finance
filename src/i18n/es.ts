@@ -651,6 +651,8 @@ export const es = {
     s2: "Tu código de conexión (el mismo de tus atajos). Ya queda puesto en el script.",
     s3: "Copia el script. Ya trae tu dirección y tu código.",
     s3Label: "Script del widget",
+    shareScript: "Compartir script (o elige Copiar)",
+    manualCopy: "Tu iPhone no dejó copiar solo: el script quedó seleccionado abajo, toca Copiar en el menú que aparece.",
     s3Pending: "Primero crea el código del paso 2.",
     s4: "Abre **Scriptable**, toca [[+]] arriba a la derecha, pega el script y toca el título para llamarlo **Pila**. Toca [[Done]] / [[Listo]].",
     s5: "En tu pantalla de inicio, deja presionado un espacio vacío → [[Editar]] → [[Añadir widget]] → busca **Scriptable** → elige el tamaño **pequeño** o **mediano** → [[Añadir widget]].",

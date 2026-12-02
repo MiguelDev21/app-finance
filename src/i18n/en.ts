@@ -647,6 +647,8 @@ export const en: Dict = {
     s2: "Your connection code (the same as your shortcuts). It is already filled into the script.",
     s3: "Copy the script. It already includes your address and code.",
     s3Label: "Widget script",
+    shareScript: "Share script (or pick Copy)",
+    manualCopy: "Your iPhone didn't allow automatic copying: the script is selected below, tap Copy in the menu.",
     s3Pending: "Create the code in step 2 first.",
     s4: "Open **Scriptable**, tap [[+]] at the top right, paste the script and tap the title to name it **Pila**. Tap [[Done]].",
     s5: "On your Home Screen, press and hold an empty area → [[Edit]] → [[Add Widget]] → search **Scriptable** → choose **small** or **medium** → [[Add Widget]].",
@@ -930,5 +932,6 @@ export const en: Dict = {
     Salario: "Salary",
     "Ingreso extra": "Extra income",
     Reembolso: "Refund",
+    Transferencias: "Transfers",
   },
 };

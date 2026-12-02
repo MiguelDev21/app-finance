@@ -145,7 +145,7 @@ npm run dev                  # → http://localhost:3000
 ```
 
 1. Crea un proyecto en **[Supabase](https://supabase.com)**.
-2. Ve a **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql), [`0002_grants.sql`](supabase/migrations/0002_grants.sql) , [`0003_idioma_y_wallet.sql`](supabase/migrations/0003_idioma_y_wallet.sql), [`0004_pagos_fijos_y_push.sql`](supabase/migrations/0004_pagos_fijos_y_push.sql), [`0005_pendientes.sql`](supabase/migrations/0005_pendientes.sql) [`0006_codigo_visible.sql`](supabase/migrations/0006_codigo_visible.sql) y [`0007_efectivo_inversiones_frecuencias.sql`](supabase/migrations/0007_efectivo_inversiones_frecuencias.sql).
+2. Ve a **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql), [`0002_grants.sql`](supabase/migrations/0002_grants.sql) , [`0003_idioma_y_wallet.sql`](supabase/migrations/0003_idioma_y_wallet.sql), [`0004_pagos_fijos_y_push.sql`](supabase/migrations/0004_pagos_fijos_y_push.sql), [`0005_pendientes.sql`](supabase/migrations/0005_pendientes.sql) [`0006_codigo_visible.sql`](supabase/migrations/0006_codigo_visible.sql) [`0007_efectivo_inversiones_frecuencias.sql`](supabase/migrations/0007_efectivo_inversiones_frecuencias.sql) y [`0008_categoria_transferencias.sql`](supabase/migrations/0008_categoria_transferencias.sql).
 3. Activa **Google** en *Authentication → Providers*. Es opcional: el enlace por correo funciona sin configurar nada.
 4. Despliega en **[Vercel](https://vercel.com)** con las mismas variables.
 

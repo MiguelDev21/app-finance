@@ -1,5 +1,6 @@
 import {
   Baby,
+  Send,
   Beer,
   BookOpen,
   Coffee,
@@ -60,6 +61,7 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   "plus-circle": PlusCircle,
   "rotate-ccw": RotateCcw,
   tag: Tag,
+  send: Send,
   gift: Gift,
   "paw-print": PawPrint,
   plane: Plane,

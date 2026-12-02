@@ -22,7 +22,7 @@ export async function generateMetadata() {
 // Las que vienen por defecto no se borran desde aquí (los atajos las usan para autocategorizar)
 const DEFAULTS = new Set([
   "Mercado", "Comida y domicilios", "Transporte", "Vivienda", "Servicios", "Suscripciones", "Salud", "Compras",
-  "Entretenimiento", "Educación", "Cuidado personal", "Otros gastos", "Salario", "Ingreso extra", "Reembolso",
+  "Entretenimiento", "Educación", "Cuidado personal", "Otros gastos", "Salario", "Ingreso extra", "Reembolso", "Transferencias",
 ]);
 
 export default async function Presupuestos() {

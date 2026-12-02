@@ -31,7 +31,10 @@ export default async function Movimientos({
   const [{ accounts, categories }, all, { t, lang }] = await Promise.all([loadCore(), loadMonth(ref), getT()]);
 
   let txs = all;
-  if (sp.tipo && sp.tipo !== "todos") txs = txs.filter((t) => t.type === sp.tipo);
+  // "Transferencias" = movimientos entre tus cuentas + lo que le enviaste a otras personas
+  const transferCat = categories.find((c) => c.name === "Transferencias" && c.kind === "expense")?.id;
+  if (sp.tipo === "transfer") txs = txs.filter((t) => t.type === "transfer" || (!!transferCat && t.category_id === transferCat));
+  else if (sp.tipo && sp.tipo !== "todos") txs = txs.filter((t) => t.type === sp.tipo);
   if (sp.revisar) txs = txs.filter((t) => t.needs_review);
   if (sp.cuenta) txs = txs.filter((t) => t.account_id === sp.cuenta || t.to_account_id === sp.cuenta);
 

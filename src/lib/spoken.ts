@@ -119,7 +119,7 @@ export function parseSpoken(input: string): SpokenExpense {
   const income = !withdrawal && /\b(me pagaron|me pago|recibi|me llego|me consignaron|ingreso|salario|sueldo|nomina|got paid|received|income|salary)\b/.test(text);
 
   // Cuenta: "con nequi", "con la nu", "desde bancolombia", "en efectivo", "a bancolombia" (ingresos)
-  const acc = text.match(/\b(?:con|desde|from|with|pague con|pagado con)\s+(?:la |el |mi |my )?([a-z0-9 ]{2,30}?)(?:\s+(?:en|de|por|para|el|la)\b|$)/);
+  const acc = text.match(/\b(?:con|desde|por|from|with|via|pague con|pagado con)\s+(?:la |el |mi |my )?([a-z0-9 ]{2,30}?)(?:\s+(?:en|de|por|para|el|la)\b|$)/);
   const cash = /\b(en efectivo|efectivo|cash)\b/.test(text);
   const incomeTo = income ? text.match(/\b(?:a|en|to)\s+(?:la |el |mi |my )?(nequi|nu|bancolombia|davivienda|daviplata|falabella|lulo|bbva)\b/) : null;
   // En un retiro la cuenta es de donde sale la plata: "del cajero de Bancolombia", "de Nequi"
@@ -145,6 +145,12 @@ export function parseSpoken(input: string): SpokenExpense {
   let description = kept.join(" ").replace(/[.,;:]+$/, "").trim();
   if (!description) description = input.trim();
   description = description.charAt(0).toUpperCase() + description.slice(1);
+  // "transferí 20 mil a Andrés", "le pasé 50 mil a mi mamá" → "Transferencia a Andrés"
+  const toPerson = !income && !withdrawal &&
+    /\b(transfer\w*|le (?:pase|envie|mande|gire|consigne)|envie|gire)\b/.test(text)
+    ? input.match(/\ba\s+(?:mi\s+|my\s+)?([A-Za-zÁÉÍÓÚÑáéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)/)
+    : null;
+  if (toPerson) description = `Transferencia a ${toPerson[1].charAt(0).toUpperCase()}${toPerson[1].slice(1)}`;
 
   return { amount, income, description: description.slice(0, 120), accountHint, withdrawal };
 }
