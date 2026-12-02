@@ -111,7 +111,7 @@ function NavRow({
   highlight?: boolean;
 }) {
   return (
-    <Link href={href} className="flex items-center gap-3 rounded-2xl p-3 hover:bg-surface-2">
+    <Link href={href} className="flex items-center gap-3 rounded-2xl p-3 transition active:scale-[0.98] active:bg-surface-2 hover:bg-surface-2">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand text-brand-ink">
         <Icon className="size-5" />
       </span>

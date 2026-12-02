@@ -2,9 +2,14 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/api/v1", "/api/cron", "/sw.js", "/manifest.webmanifest", "/icon", "/apple-icon", "/brand"];
+const PUBLIC_PATHS = ["/login", "/auth", "/api/v1", "/api/cron", "/sw.js", "/manifest.webmanifest", "/icon", "/apple-icon", "/brand", "/splash", "/abrir"];
+// Rutas que no necesitan sesión ni consultar Supabase: responden al instante.
+const INSTANT = ["/abrir", "/splash", "/sw.js", "/manifest.webmanifest", "/icon", "/apple-icon", "/brand"];
 
 export async function middleware(request: NextRequest) {
+  const p = request.nextUrl.pathname;
+  if (INSTANT.some((x) => p === x || p.startsWith(`${x}/`) || p.startsWith(`${x}?`))) return NextResponse.next();
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

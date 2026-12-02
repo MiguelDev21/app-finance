@@ -138,7 +138,7 @@ export function BottomNav() {
               <Link
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center gap-1 pb-2 text-[11px] font-semibold",
+                  "flex flex-col items-center gap-1 pb-2 text-[11px] font-semibold transition active:scale-90",
                   isActive(path, item.href) ? "text-text" : "text-muted",
                 )}
               >

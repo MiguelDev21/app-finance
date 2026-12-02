@@ -303,14 +303,14 @@ function WalletGuide({ endpoint }: { endpoint: string }) {
       </StepCard>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Link href="/ajustes/tarjetas" className="flex items-center gap-3 rounded-card border border-border bg-surface p-4 hover:bg-surface-2">
+        <Link href="/ajustes/tarjetas" className="flex items-center gap-3 rounded-card border border-border bg-surface p-4 transition active:scale-[0.98] hover:bg-surface-2">
           <CreditCard className="size-6 shrink-0 text-brand-text" />
           <span className="min-w-0">
             <span className="block font-bold">{sc.s4.title}</span>
             <span className="block text-sm text-muted">{sc.s4.tip}</span>
           </span>
         </Link>
-        <Link href="/ajustes/atajos/sin-conexion" className="flex items-center gap-3 rounded-card border border-brand/60 bg-surface p-4 hover:bg-surface-2">
+        <Link href="/ajustes/atajos/sin-conexion" className="flex items-center gap-3 rounded-card border border-brand/60 bg-surface p-4 transition active:scale-[0.98] hover:bg-surface-2">
           <WifiOff className="size-6 shrink-0 text-brand-text" />
           <span className="min-w-0">
             <span className="block font-bold">{t.inbox.offlineTitle}</span>

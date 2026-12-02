@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Pila — tu plata bajo control",
     short_name: "Pila",
     description: "Salario, gastos, tarjetas y deudas en un solo lugar.",
-    start_url: "/inicio",
+    start_url: "/abrir",
     display: "standalone",
     background_color: "#0F1A14",
     theme_color: "#0F1A14",

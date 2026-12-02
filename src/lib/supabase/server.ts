@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 /** Cliente con la sesión del usuario (respeta RLS). Server Components, Actions y Route Handlers. */
@@ -36,9 +37,13 @@ export function createAdminClient() {
   );
 }
 
-/** Usuario actual o null. Usa getUser() (valida contra Supabase), no getSession(). */
-export async function getUser() {
+/**
+ * Usuario actual o null. Usa getUser() (valida contra Supabase), no getSession().
+ * Con cache(): en una misma carga de página se consulta UNA sola vez aunque
+ * el layout, la página y los cargadores de datos lo pidan varias veces.
+ */
+export const getUser = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   return { supabase, user: data.user };
-}
+});
