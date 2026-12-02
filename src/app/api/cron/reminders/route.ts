@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDict, isLang } from "@/i18n";
 import { numAccount } from "@/lib/data";
-import { periodKey } from "@/lib/dates";
+import { billPeriodsSince, periodKey } from "@/lib/dates";
 import { billStatuses, upcomingPayments } from "@/lib/finance";
 import { formatCOP } from "@/lib/money";
 import { notifyPrefs, pushConfigured, sendPush } from "@/lib/push";
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
         db.from("accounts").select("*").eq("user_id", userId).eq("is_archived", false),
         db.from("installment_plans").select("*").eq("user_id", userId).eq("status", "active"),
         db.from("recurring_bills").select("*").eq("user_id", userId).eq("is_active", true),
-        db.from("bill_payments").select("*").eq("user_id", userId).eq("period", period),
+        db.from("bill_payments").select("*").eq("user_id", userId).gte("period", billPeriodsSince()),
       ]);
       const lang = isLang(loc?.locale) ? loc.locale : "es";
       const t = getDict(lang);

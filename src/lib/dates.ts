@@ -88,3 +88,28 @@ export function bogotaToday() {
   const { year, month, day } = bogotaYearMonth();
   return new Date(year, month - 1, day);
 }
+
+// ───────────── Pagos fijos con frecuencia ─────────────
+
+/** Índice de mes (año*12 + mes-1) para sumar y restar meses sin líos. */
+export const monthIndex = (year: number, month: number) => year * 12 + (month - 1);
+export const fromMonthIndex = (i: number) => ({ year: Math.floor(i / 12), month: (i % 12) + 1 });
+export const periodOfIndex = (i: number) => {
+  const { year, month } = fromMonthIndex(i);
+  return `${year}-${String(month).padStart(2, "0")}`;
+};
+export const parsePeriod = (p?: string | null) => {
+  const m = p?.match(/^(\d{4})-(\d{2})/);
+  return m ? monthIndex(Number(m[1]), Number(m[2])) : null;
+};
+/** Fecha de un día dentro de un mes (índice), ajustando meses cortos. */
+export function dateInMonth(i: number, day: number) {
+  const { year, month } = fromMonthIndex(i);
+  const last = new Date(year, month, 0).getDate();
+  return new Date(year, month - 1, Math.min(day, last));
+}
+/** Periodo desde el que se cargan pagos de pagos fijos (cubre los anuales). */
+export function billPeriodsSince(date = new Date()) {
+  const { year, month } = bogotaYearMonth(date);
+  return periodOfIndex(monthIndex(year, month) - 13);
+}

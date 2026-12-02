@@ -7,7 +7,22 @@ export type AccountType =
   | "cash"
   | "credit_card"
   | "bnpl"
-  | "loan";
+  | "loan"
+  | "investment";
+
+export type InvestKind = "cdt" | "cajita" | "fondo" | "acciones" | "cripto" | "pension" | "otro";
+export const INVEST_KINDS: InvestKind[] = ["cajita", "cdt", "fondo", "acciones", "cripto", "pension", "otro"];
+
+export type BillFrequency = "biweekly" | "monthly" | "bimonthly" | "quarterly" | "semiannual" | "annual";
+export const BILL_FREQUENCIES: BillFrequency[] = ["monthly", "biweekly", "bimonthly", "quarterly", "semiannual", "annual"];
+/** Meses entre un pago y el siguiente (la quincenal se maneja aparte: dos pagos por mes). */
+export const FREQ_MONTHS: Record<Exclude<BillFrequency, "biweekly">, number> = {
+  monthly: 1,
+  bimonthly: 2,
+  quarterly: 3,
+  semiannual: 6,
+  annual: 12,
+};
 
 export type TxType = "expense" | "income" | "transfer" | "debt_payment";
 export type TxSource = "manual" | "wallet" | "sms" | "notification" | "siri" | "import";
@@ -25,6 +40,7 @@ export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
   credit_card: "Tarjeta de crédito",
   bnpl: "Compra a cuotas (Addi, Sistecrédito…)",
   loan: "Crédito en efectivo",
+  investment: "Inversión",
 };
 
 export const TX_TYPE_LABEL: Record<TxType, string> = {
@@ -63,6 +79,7 @@ export interface Profile {
   pay_days: number[];
   default_account_id: string | null;
   onboarded: boolean;
+  invest_goal?: number;
 }
 
 export interface Account {
@@ -80,6 +97,10 @@ export interface Account {
   wallet_names: string[];
   color: string | null;
   is_archived: boolean;
+  /** Solo inversiones (migración 0007) */
+  invest_kind?: InvestKind | null;
+  maturity_date?: string | null;
+  invested_base?: number;
 }
 
 export interface Category {
@@ -147,12 +168,17 @@ export interface RecurringBill {
   account_id: string | null;
   icon: string;
   is_active: boolean;
+  /** Migración 0007 (si falta, se asume mensual) */
+  frequency?: BillFrequency;
+  due_day2?: number | null;
+  start_period?: string | null;
+  amount_varies?: boolean;
 }
 
 export interface BillPayment {
   id: string;
   bill_id: string;
-  period: string; // YYYY-MM
+  period: string; // YYYY-MM (quincenal: YYYY-MM-1 / YYYY-MM-2)
   amount: number;
   transaction_id: string | null;
   paid_at: string;

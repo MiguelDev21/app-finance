@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
-import { monthRange } from "@/lib/dates";
+import { billPeriodsSince, monthRange } from "@/lib/dates";
 import type {
   BillPayment,
   RecurringBill,
@@ -76,7 +76,8 @@ export function numAccount(a: Record<string, unknown>): Account {
     ...(a as unknown as Account),
     balance: Number(a.balance ?? 0),
     credit_limit: a.credit_limit === null ? null : Number(a.credit_limit),
-    interest_rate: a.interest_rate === null ? null : Number(a.interest_rate),
+    interest_rate: a.interest_rate === null || a.interest_rate === undefined ? null : Number(a.interest_rate),
+    invested_base: Number(a.invested_base ?? 0),
   };
 }
 
@@ -99,12 +100,12 @@ export async function loadWalletCards() {
   return (data ?? []) as WalletCard[];
 }
 
-/** Pagos fijos activos + pagos registrados del periodo actual (vacío si falta la migración 0004). */
-export async function loadBills(period: string) {
+/** Pagos fijos activos + pagos del último año (vacío si falta la migración 0004). */
+export async function loadBills(_period?: string) {
   const { supabase } = await requireUser();
   const [{ data: bills }, { data: payments }] = await Promise.all([
     supabase.from("recurring_bills").select("*").eq("is_active", true).order("due_day"),
-    supabase.from("bill_payments").select("*").eq("period", period),
+    supabase.from("bill_payments").select("*").gte("period", billPeriodsSince()),
   ]);
   return {
     bills: ((bills ?? []) as RecurringBill[]).map((b) => ({ ...b, amount: Number(b.amount) })),
@@ -147,4 +148,18 @@ export async function pendingCount() {
     supabase.from("transactions").select("id", { count: "exact", head: true }).eq("needs_review", true),
   ]);
   return (inbox ?? 0) + (review ?? 0);
+}
+
+/** Movimientos que tocan inversiones (aportes y retiros), para calcular lo aportado y la ganancia. */
+export async function loadInvestFlows(investIds: string[]) {
+  if (!investIds.length) return [] as Transaction[];
+  const { supabase } = await requireUser();
+  const list = investIds.join(",");
+  const { data } = await supabase
+    .from("transactions")
+    .select("*")
+    .in("type", ["transfer", "debt_payment"])
+    .or(`account_id.in.(${list}),to_account_id.in.(${list})`)
+    .order("occurred_at", { ascending: false });
+  return (data ?? []).map(numTx);
 }

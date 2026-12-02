@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/data";
 import { dec, int, list, money, str, type ActionState } from "@/lib/form";
-import type { AccountType, Priority } from "@/lib/types";
+import { INVEST_KINDS, type AccountType, type InvestKind, type Priority } from "@/lib/types";
 import type { Dict } from "@/i18n";
 import { getT } from "@/i18n/server";
 import { linkWalletCard, syncAccountWalletNames } from "@/lib/wallet";
 
-const TYPES: AccountType[] = ["savings", "checking", "wallet", "cash", "credit_card", "bnpl", "loan"];
+const TYPES: AccountType[] = ["savings", "checking", "wallet", "cash", "credit_card", "bnpl", "loan", "investment"];
 
 function readAccount(fd: FormData, t: Dict) {
   const type = str(fd, "type") as AccountType;
@@ -18,7 +18,18 @@ function readAccount(fd: FormData, t: Dict) {
   if (!name) return { error: t.accounts.errors.name } as const;
   const last4 = str(fd, "last4");
   if (last4 && !/^\d{4}$/.test(last4)) return { error: t.accounts.errors.last4 } as const;
+  const kind = str(fd, "invest_kind") as InvestKind | null;
+  const maturity = str(fd, "maturity_date");
+  // Columnas de la migración 0007: solo se envían en inversiones (así lo demás funciona sin ella)
+  const invest =
+    type === "investment"
+      ? {
+          invest_kind: kind && INVEST_KINDS.includes(kind) ? kind : "otro",
+          maturity_date: maturity && /^\d{4}-\d{2}-\d{2}$/.test(maturity) ? maturity : null,
+        }
+      : {};
   return {
+    invest,
     data: {
       type,
       name,
@@ -41,12 +52,18 @@ export async function createAccount(_: ActionState, fd: FormData): Promise<Actio
   const parsed = readAccount(fd, t);
   if ("error" in parsed) return { error: parsed.error };
   const data = { ...parsed.data, user_id: user.id };
+  const extra = data.type === "investment" ? { ...parsed.invest, invested_base: data.balance } : {};
   if (!data.color && data.institution_id) {
     const { data: inst } = await supabase.from("institutions").select("color").eq("id", data.institution_id).single();
     data.color = inst?.color ?? null;
   }
-  const { data: created, error } = await supabase.from("accounts").insert(data).select("id").single();
-  if (error || !created) return { error: error?.message ?? t.common.error };
+  const { data: created, error } = await supabase.from("accounts").insert({ ...data, ...extra }).select("id").single();
+  if (error || !created) {
+    if (data.type === "investment" && error && /investment|invest_kind|invested_base|maturity/.test(error.message)) {
+      return { error: t.invest.errors.migration };
+    }
+    return { error: error?.message ?? t.common.error };
+  }
   await syncAccountWalletNames(supabase, user.id, created.id, data.wallet_names);
   if (data.institution_id) {
     await supabase
@@ -54,7 +71,7 @@ export async function createAccount(_: ActionState, fd: FormData): Promise<Actio
       .upsert({ user_id: user.id, institution_id: data.institution_id }, { onConflict: "user_id,institution_id", ignoreDuplicates: true });
   }
   revalidatePath("/", "layout");
-  redirect(["credit_card", "bnpl", "loan"].includes(data.type) ? "/deudas" : "/cuentas");
+  redirect(["credit_card", "bnpl", "loan"].includes(data.type) ? "/deudas" : data.type === "investment" ? "/inversiones" : "/cuentas");
 }
 
 export async function updateAccount(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -65,7 +82,7 @@ export async function updateAccount(_: ActionState, fd: FormData): Promise<Actio
   if (!id) return { error: t.accounts.errors.missing };
   if ("error" in parsed) return { error: parsed.error };
   // Cambiar el saldo aquí es un "ajuste": útil para cuadrar con la app del banco.
-  const { error } = await supabase.from("accounts").update(parsed.data).eq("id", id);
+  const { error } = await supabase.from("accounts").update({ ...parsed.data, ...parsed.invest }).eq("id", id);
   if (error) return { error: error.message };
   const moved = await syncAccountWalletNames(supabase, user.id, id, parsed.data.wallet_names);
   revalidatePath("/", "layout");
@@ -122,5 +139,16 @@ export async function unlinkWalletCard(fd: FormData) {
   for (const a of (accs ?? []) as { id: string; wallet_names: string[] }[]) {
     await supabase.from("accounts").update({ wallet_names: a.wallet_names.filter((n) => n !== name) }).eq("id", a.id);
   }
+  revalidatePath("/", "layout");
+}
+
+/** "Agregar efectivo" de un toque: crea la cuenta de efectivo con lo que tienes en la mano. */
+export async function addCashAccount(fd: FormData) {
+  const { supabase, user } = await requireUser();
+  const { t } = await getT();
+  const { ensureCashAccount } = await import("@/lib/cash");
+  const id = await ensureCashAccount(supabase, user.id, t.accountType.cash);
+  const amount = money(fd, "balance");
+  if (id && amount) await supabase.from("accounts").update({ balance: amount }).eq("id", id);
   revalidatePath("/", "layout");
 }

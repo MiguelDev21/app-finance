@@ -2,6 +2,7 @@ import { TxForm } from "@/components/tx-form";
 import { Card, PageHeader } from "@/components/ui/card";
 import { loadCore, loadPlans } from "@/lib/data";
 import { isDebt } from "@/lib/types";
+import { NEW_CASH } from "@/lib/cash";
 import { guessCategory } from "@/lib/categorize";
 import { formatCOP } from "@/lib/money";
 import { formatDateTime } from "@/lib/dates";
@@ -15,9 +16,9 @@ export async function generateMetadata() {
 export default async function NuevoMovimiento({
   searchParams,
 }: {
-  searchParams: Promise<{ pagar?: string; pendiente?: string }>;
+  searchParams: Promise<{ pagar?: string; pendiente?: string; tipo?: string; de?: string; a?: string }>;
 }) {
-  const { pagar, pendiente } = await searchParams;
+  const { pagar, pendiente, tipo, de, a } = await searchParams;
   const [{ supabase, accounts, categories, profile }, plans, { t, lang }] = await Promise.all([loadCore(), loadPlans(), getT()]);
   const debt = accounts.find((a) => a.id === pagar && isDebt(a.type));
 
@@ -40,10 +41,30 @@ export default async function NuevoMovimiento({
         categoryId: guessCategory(`${item.merchant ?? ""} ${item.note ?? ""} ${item.raw ?? ""}`, categories, item.type === "income" ? "income" : "expense"),
       }
     : undefined;
+  // ?tipo=retiro&de=<cuenta>  → retiro de cajero a efectivo
+  // ?tipo=mover&de=<cuenta>&a=<cuenta> → aportar / retirar de una inversión, mover entre cuentas
+  const owns = (id?: string) => (id && accounts.some((x) => x.id === id) ? id : null);
+  const cash = accounts.find((x) => x.type === "cash");
+  const preset =
+    tipo === "retiro"
+      ? { type: "transfer" as const, from: owns(de), to: cash?.id ?? NEW_CASH, note: t.cash.atmNote }
+      : tipo === "mover"
+        ? { type: "transfer" as const, from: owns(de), to: owns(a) }
+        : undefined;
+  const title = prefill
+    ? t.inbox.completing
+    : debt
+      ? t.tx.payTitle(debt.name)
+      : tipo === "retiro"
+        ? t.cash.atmTitle
+        : tipo === "mover"
+          ? t.cash.moveTitle
+          : t.tx.newTitle;
+
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        title={prefill ? t.inbox.completing : debt ? t.tx.payTitle(debt.name) : t.tx.newTitle}
+        title={title}
         subtitle={t.tx.newSubtitle}
       />
       {item && (
@@ -64,6 +85,7 @@ export default async function NuevoMovimiento({
           defaultAccountId={profile.default_account_id}
           payDebtId={debt?.id}
           prefill={prefill}
+          preset={preset}
         />
       </Card>
     </div>

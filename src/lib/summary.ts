@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getDict, isLang } from "@/i18n";
 import { numAccount, numTx } from "@/lib/data";
-import { formatDay, monthRange, periodKey } from "@/lib/dates";
+import { formatDay, monthRange, billPeriodsSince, periodKey } from "@/lib/dates";
 import { billStatuses, freeToSpend, monthFlow, totals, upcomingPayments } from "@/lib/finance";
 import { formatCOP, percent } from "@/lib/money";
 import type { BillPayment, InstallmentPlan, RecurringBill } from "@/lib/types";
@@ -28,7 +28,7 @@ export async function buildSummary(db: SupabaseClient, userId: string) {
   const period = periodKey();
   const [{ data: billRows }, { data: payRows }] = await Promise.all([
     db.from("recurring_bills").select("*").eq("user_id", userId).eq("is_active", true),
-    db.from("bill_payments").select("*").eq("user_id", userId).eq("period", period),
+    db.from("bill_payments").select("*").eq("user_id", userId).gte("period", billPeriodsSince()),
   ]);
   const bills = billStatuses(
     ((billRows ?? []) as RecurringBill[]).map((b) => ({ ...b, amount: Number(b.amount) })),

@@ -8,9 +8,9 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { MoneyInput } from "@/components/ui/money-input";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { isDebt, type Account, type AccountType, type Institution } from "@/lib/types";
+import { INVEST_KINDS, isDebt, type Account, type AccountType, type Institution } from "@/lib/types";
 
-const ASSET_TYPES: AccountType[] = ["savings", "wallet", "checking", "cash"];
+const ASSET_TYPES: AccountType[] = ["savings", "wallet", "checking", "cash", "investment"];
 const DEBT_TYPES: AccountType[] = ["credit_card", "bnpl", "loan"];
 
 export function AccountForm({
@@ -75,7 +75,27 @@ export function AccountForm({
           </Select>
         </Field>
 
-        {type !== "cash" && type !== "loan" && (
+        {type === "investment" && (
+          <>
+            <Field label={t.invest.kind}>
+              <Select name="invest_kind" defaultValue={account?.invest_kind ?? "cajita"}>
+                {INVEST_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {t.invest.kinds[k]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t.invest.rate} hint={t.invest.rateHint}>
+              <Input name="interest_rate" inputMode="decimal" defaultValue={account?.interest_rate ?? ""} placeholder="10.5" />
+            </Field>
+            <Field label={t.invest.maturity} hint={t.invest.maturityHint} className="sm:col-span-2">
+              <Input name="maturity_date" type="date" defaultValue={account?.maturity_date ?? ""} />
+            </Field>
+          </>
+        )}
+
+        {type !== "cash" && type !== "loan" && type !== "investment" && (
           <div className="space-y-2 sm:col-span-2">
             <span className="text-sm font-medium">{f.walletName}</span>
             {suggestions.length > 0 ? (
@@ -142,10 +162,13 @@ export function AccountForm({
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={type === "credit_card" ? f.namePhCard : f.namePh}
+            placeholder={type === "credit_card" ? f.namePhCard : type === "investment" ? t.invest.namePh : f.namePh}
           />
         </Field>
-        <Field label={debt ? f.owe : f.balance} hint={account ? f.adjustHint : undefined}>
+        <Field
+          label={debt ? f.owe : type === "investment" ? (account ? t.invest.valueNow : t.invest.startAmount) : f.balance}
+          hint={type === "investment" ? (account ? t.invest.valueHint : t.invest.startHint) : account ? f.adjustHint : undefined}
+        >
           <MoneyInput name="balance" defaultValue={account?.balance} />
         </Field>
         {(type === "credit_card" || type === "bnpl") && (

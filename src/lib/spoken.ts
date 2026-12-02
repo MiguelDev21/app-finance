@@ -64,7 +64,11 @@ export interface SpokenExpense {
   income: boolean;
   description: string;
   accountHint: string | null; // texto después de "con", "en mi", "desde", "a"
+  /** "Saqué 200 mil del cajero de Bancolombia": es un retiro a efectivo, no un gasto. */
+  withdrawal: boolean;
 }
+
+const BANKS = /\b(nequi|nu|nubank|bancolombia|davivienda|daviplata|falabella|lulo|bbva|bogota|scotiabank|colpatria|rappipay|dale|movii|av villas|popular|occidente|itau|caja social)\b/;
 
 /** Saca monto, si es ingreso, y la descripción de una frase dictada. */
 export function parseSpoken(input: string): SpokenExpense {
@@ -111,13 +115,16 @@ export function parseSpoken(input: string): SpokenExpense {
     }
   }
 
-  const income = /\b(me pagaron|me pago|recibi|me llego|me consignaron|ingreso|salario|sueldo|nomina|got paid|received|income|salary)\b/.test(text);
+  const withdrawal = /\b(saque|saco|sacar|retire|retiro|retirar|cajero|withdrew|withdraw|atm)\b/.test(text);
+  const income = !withdrawal && /\b(me pagaron|me pago|recibi|me llego|me consignaron|ingreso|salario|sueldo|nomina|got paid|received|income|salary)\b/.test(text);
 
   // Cuenta: "con nequi", "con la nu", "desde bancolombia", "en efectivo", "a bancolombia" (ingresos)
   const acc = text.match(/\b(?:con|desde|from|with|pague con|pagado con)\s+(?:la |el |mi |my )?([a-z0-9 ]{2,30}?)(?:\s+(?:en|de|por|para|el|la)\b|$)/);
   const cash = /\b(en efectivo|efectivo|cash)\b/.test(text);
   const incomeTo = income ? text.match(/\b(?:a|en|to)\s+(?:la |el |mi |my )?(nequi|nu|bancolombia|davivienda|daviplata|falabella|lulo|bbva)\b/) : null;
-  const accountHint = cash ? "efectivo" : (acc?.[1]?.trim() ?? incomeTo?.[1] ?? null);
+  // En un retiro la cuenta es de donde sale la plata: "del cajero de Bancolombia", "de Nequi"
+  const fromBank = withdrawal ? text.match(BANKS) : null;
+  const accountHint = withdrawal ? (fromBank?.[1] ?? acc?.[1]?.trim() ?? null) : cash ? "efectivo" : (acc?.[1]?.trim() ?? incomeTo?.[1] ?? null);
 
   // Descripción: la frase original (con tildes) sin el monto, la cuenta ni muletillas
   const drop = new Set(
@@ -139,5 +146,5 @@ export function parseSpoken(input: string): SpokenExpense {
   if (!description) description = input.trim();
   description = description.charAt(0).toUpperCase() + description.slice(1);
 
-  return { amount, income, description: description.slice(0, 120), accountHint };
+  return { amount, income, description: description.slice(0, 120), accountHint, withdrawal };
 }

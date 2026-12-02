@@ -20,6 +20,7 @@ export default async function NuevaCuenta({
     credit_card: t.accounts.newCard,
     bnpl: t.accounts.newBnpl,
     loan: t.accounts.newLoan,
+    investment: t.invest.newTitle,
   };
   return (
     <div className="mx-auto max-w-2xl">

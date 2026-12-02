@@ -16,6 +16,7 @@ export interface ParsedMessage {
   last4: string | null;
   institutionId: string | null;
   isCredit: boolean; // mencionó tarjeta de crédito
+  withdrawal: boolean; // retiro en cajero / avance: la plata pasa a efectivo
   ruleId: string | null;
   confidence: "high" | "low";
 }
@@ -72,6 +73,7 @@ export function parseMessage(text: string, rules: ParseRule[] = []): ParsedMessa
       return {
         amount,
         type: r.tx_type,
+        withdrawal: r.tx_type === "transfer",
         merchant: m.groups?.merchant?.trim() || null,
         last4: m.groups?.last4 ?? clean.match(LAST4_RE)?.[1] ?? null,
         institutionId: r.institution_id ?? detectInstitution(clean),
@@ -88,8 +90,10 @@ export function parseMessage(text: string, rules: ParseRule[] = []): ParsedMessa
 
   const income = INCOME_WORDS.test(clean);
   const expense = EXPENSE_WORDS.test(clean);
+  // "Retiraste $200.000 en cajero…", "Retiro en ATM", "Avance en efectivo": no es gasto, la plata queda en efectivo
+  const withdrawal = /(retir(o|aste|aron)|cajero|\batm\b|avance)/i.test(clean) && !/compra|pagaste|consign|dep[oó]sit/i.test(clean);
   // Sin palabras clave de ingreso, por seguridad se asume gasto (y queda "por revisar").
-  const type: TxType = income && !/(compra|pagaste|retiro)/i.test(clean) ? "income" : "expense";
+  const type: TxType = withdrawal ? "transfer" : income && !/(compra|pagaste|retiro)/i.test(clean) ? "income" : "expense";
   const merchantRaw = clean.match(MERCHANT_RE)?.[1]?.trim() ?? null;
   const merchant = merchantRaw && !/^(tu|su|la|el|las|los|cta|cuenta|tarjeta|nequi|bancolombia)\b/i.test(merchantRaw) ? merchantRaw : null;
 
@@ -100,9 +104,10 @@ export function parseMessage(text: string, rules: ParseRule[] = []): ParsedMessa
     last4: clean.match(LAST4_RE)?.[1] ?? null,
     institutionId: detectInstitution(clean),
     isCredit: /tarjeta de cr[eé]dito|\btc\b|cr[eé]dito/i.test(clean),
+    withdrawal,
     ruleId: null,
     // El parser genérico nunca es "seguro": todo lo que lee queda para revisar,
     // salvo que traiga monto, tipo claro y comercio.
-    confidence: (income || expense) && merchant ? "high" : "low",
+    confidence: withdrawal || ((income || expense) && merchant) ? "high" : "low",
   };
 }

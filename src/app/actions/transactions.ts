@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { ensureCashAccount, NEW_CASH } from "@/lib/cash";
 import { requireUser } from "@/lib/data";
 import { money, str, type ActionState } from "@/lib/form";
 import type { TxType } from "@/lib/types";
@@ -43,6 +44,12 @@ export async function createTransaction(_: ActionState, fd: FormData): Promise<A
   const { t } = await getT();
   const parsed = readTx(fd, t);
   if ("error" in parsed) return { error: parsed.error };
+  // "Retiro a efectivo" sin cuenta de efectivo todavía: se crea sola
+  if (parsed.data.to_account_id === NEW_CASH) {
+    const cashId = await ensureCashAccount(supabase, user.id, t.accountType.cash);
+    if (!cashId) return { error: t.common.error };
+    (parsed.data as { to_account_id: string | null }).to_account_id = cashId;
+  }
   const inboxId = str(fd, "inbox_id");
   const { data: created, error } = await supabase
     .from("transactions")
@@ -59,12 +66,17 @@ export async function createTransaction(_: ActionState, fd: FormData): Promise<A
 }
 
 export async function updateTransaction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { t } = await getT();
   const id = str(fd, "id");
   const parsed = readTx(fd, t);
   if (!id) return { error: t.tx.errors.missing };
   if ("error" in parsed) return { error: parsed.error };
+  if (parsed.data.to_account_id === NEW_CASH) {
+    const cashId = await ensureCashAccount(supabase, user.id, t.accountType.cash);
+    if (!cashId) return { error: t.common.error };
+    (parsed.data as { to_account_id: string | null }).to_account_id = cashId;
+  }
   const { error } = await supabase
     .from("transactions")
     .update({ ...parsed.data, needs_review: false })

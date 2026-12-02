@@ -1,6 +1,6 @@
 // Cálculos del panel. Funciones puras, fáciles de probar.
-import { bogotaToday, daysUntil, dueDateThisMonth, nextDateForDay, nextInstallmentDate } from "@/lib/dates";
-import { isDebt, type Account, type BillPayment, type Category, type InstallmentPlan, type RecurringBill, type Transaction } from "@/lib/types";
+import { bogotaYearMonth, dateInMonth, daysUntil, monthIndex, nextDateForDay, nextInstallmentDate, parsePeriod, periodOfIndex } from "@/lib/dates";
+import { FREQ_MONTHS, isDebt, type Account, type BillPayment, type Category, type InstallmentPlan, type RecurringBill, type Transaction } from "@/lib/types";
 
 export function totals(accounts: Account[]) {
   const assets = accounts.filter((a) => !isDebt(a.type)).reduce((s, a) => s + a.balance, 0);
@@ -76,23 +76,71 @@ export interface BillStatus extends RecurringBill {
   dueDate: Date;
   inDays: number; // negativo = vencido
   paid: BillPayment | null;
+  /** Periodo que se marca al pagar ("2026-12", "2026-12-1"…). */
+  period: string;
+  /** Cuándo toca el siguiente después de este. */
+  nextDate: Date;
+  /** Cuenta para el resumen "del mes" (vence este mes, está vencido o se pagó este mes). */
+  thisMonth: boolean;
 }
 
-/** Estado de cada pago fijo en el mes actual: pagado o pendiente, y cuántos días faltan. */
-export function billStatuses(bills: RecurringBill[], payments: BillPayment[], period: string): BillStatus[] {
-  const today = bogotaToday();
+/**
+ * Ciclo actual de un pago fijo según su frecuencia.
+ *  • Mensual, bimestral, trimestral, semestral, anual: vence cada N meses contando desde start_period.
+ *    Si el ciclo actual ya está pagado y el siguiente vence en ≤ 31 días, se muestra el siguiente
+ *    (así se puede pagar por adelantado, p. ej. la matrícula del semestre).
+ *  • Quincenal: dos pagos por mes (due_day y due_day2), periodos "YYYY-MM-1" y "YYYY-MM-2".
+ */
+export function billCycle(b: RecurringBill, payments: BillPayment[], now = new Date()) {
+  const { year, month, day } = bogotaYearMonth(now);
+  const today = new Date(year, month - 1, day);
+  const cur = monthIndex(year, month);
+  const paidFor = (period: string) => payments.find((p) => p.bill_id === b.id && p.period === period) ?? null;
+  const freq = b.frequency ?? "monthly";
+
+  if (freq === "biweekly") {
+    const a = b.due_day;
+    const c = b.due_day2 ?? Math.min(a + 15, 30);
+    const [lo, hi] = a <= c ? [a, c] : [c, a];
+    const ym = periodOfIndex(cur);
+    const first = { period: `${ym}-1`, dueDate: dateInMonth(cur, lo), nextDate: dateInMonth(cur, hi) };
+    const second = { period: `${ym}-2`, dueDate: dateInMonth(cur, hi), nextDate: dateInMonth(cur + 1, lo) };
+    const pick = !paidFor(first.period) ? first : second;
+    const paid = paidFor(pick.period);
+    return { ...pick, paid, inDays: daysUntil(pick.dueDate, today), thisMonth: true };
+  }
+
+  const n = FREQ_MONTHS[freq] ?? 1;
+  const start = parsePeriod(b.start_period) ?? cur;
+  const diff = cur - start;
+  let dueIdx = diff < 0 ? start : start + Math.floor(diff / n) * n;
+  let paid = paidFor(periodOfIndex(dueIdx));
+  if (paid && n > 1 && daysUntil(dateInMonth(dueIdx + n, b.due_day), today) <= 31) {
+    dueIdx += n;
+    paid = paidFor(periodOfIndex(dueIdx));
+  }
+  const dueDate = dateInMonth(dueIdx, b.due_day);
+  return {
+    period: periodOfIndex(dueIdx),
+    dueDate,
+    nextDate: dateInMonth(dueIdx + n, b.due_day),
+    paid,
+    inDays: daysUntil(dueDate, today),
+    thisMonth: paid ? dueIdx === cur || new Date(paid.paid_at) >= new Date(`${periodOfIndex(cur)}-01T00:00:00-05:00`) : dueIdx <= cur,
+  };
+}
+
+/** Estado de cada pago fijo: pagado o pendiente, cuántos días faltan y cuándo es el siguiente. */
+export function billStatuses(bills: RecurringBill[], payments: BillPayment[], _period?: string): BillStatus[] {
   return bills
     .filter((b) => b.is_active)
-    .map((b) => {
-      const dueDate = dueDateThisMonth(b.due_day);
-      return {
-        ...b,
-        dueDate,
-        inDays: daysUntil(dueDate, today),
-        paid: payments.find((p) => p.bill_id === b.id && p.period === period) ?? null,
-      };
-    })
-    .sort((a, b) => Number(!!a.paid) - Number(!!b.paid) || a.due_day - b.due_day);
+    .map((b) => ({ ...b, ...billCycle(b, payments) }))
+    .sort(
+      (a, b) =>
+        Number(!a.thisMonth) - Number(!b.thisMonth) ||
+        Number(!!a.paid) - Number(!!b.paid) ||
+        a.dueDate.getTime() - b.dueDate.getTime(),
+    );
 }
 
 /** Próximos pagos: fechas límite de tarjetas y cuotas de Addi/Sistecrédito/créditos. */
@@ -162,4 +210,34 @@ export function freeToSpend(opts: {
 
 export function remainingPlanDebt(p: InstallmentPlan) {
   return Math.max(0, (p.installments_total - p.installments_paid) * p.installment_amount);
+}
+
+/**
+ * Inversiones: lo aportado (saldo inicial + lo que moviste hacia ella − lo que sacaste),
+ * el valor de hoy (saldo) y la ganancia. También cuánto invertiste este mes (para la meta).
+ */
+export function investStats(accounts: Account[], flows: Transaction[], monthStart: Date) {
+  const inv = accounts.filter((a) => a.type === "investment");
+  const ids = new Set(inv.map((a) => a.id));
+  const items = inv.map((a) => {
+    const inflow = flows.filter((t) => t.to_account_id === a.id && !ids.has(t.account_id)).reduce((s, t) => s + t.amount, 0);
+    const outflow = flows.filter((t) => t.account_id === a.id && !ids.has(t.to_account_id ?? "")).reduce((s, t) => s + t.amount, 0);
+    const contributed = (a.invested_base ?? 0) + inflow - outflow;
+    const gain = a.balance - contributed;
+    return { account: a, contributed, value: a.balance, gain, gainPct: contributed > 0 ? (gain / contributed) * 100 : 0 };
+  });
+  const thisMonth = flows
+    .filter((t) => new Date(t.occurred_at) >= monthStart)
+    .reduce((s, t) => {
+      const into = t.to_account_id ? ids.has(t.to_account_id) : false;
+      const outOf = ids.has(t.account_id);
+      return into && !outOf ? s + t.amount : outOf && !into ? s - t.amount : s;
+    }, 0);
+  return {
+    items,
+    contributed: items.reduce((s, x) => s + x.contributed, 0),
+    value: items.reduce((s, x) => s + x.value, 0),
+    gain: items.reduce((s, x) => s + x.gain, 0),
+    thisMonth,
+  };
 }

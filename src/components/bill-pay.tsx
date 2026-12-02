@@ -11,11 +11,13 @@ import { useT } from "@/i18n/client";
 /** Botón "Marcar pagado" que se abre en un mini formulario (valor + cuenta). */
 export function BillPayButton({
   billId,
+  period,
   amount,
   defaultAccountId,
   accounts,
 }: {
   billId: string;
+  period: string;
   amount: number;
   defaultAccountId: string | null;
   accounts: { id: string; name: string; debt: boolean }[];
@@ -36,6 +38,7 @@ export function BillPayButton({
   return (
     <form action={action} className="w-full space-y-2 rounded-2xl bg-surface-2 p-3">
       <input type="hidden" name="bill_id" value={billId} />
+      <input type="hidden" name="period" value={period} />
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1">
           <span className="text-xs font-semibold text-muted">{b.payAmount}</span>

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ensureCashAccount } from "@/lib/cash";
 import { guessCategory } from "@/lib/categorize";
 import { numAccount } from "@/lib/data";
 import { formatCOP, parseAmount } from "@/lib/money";
@@ -157,9 +158,9 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     // Frase dictada ("20 mil en almuerzo con Nequi") o campos separados (monto + descripción)
     const sp = p.text ? parseSpoken(p.text) : null;
     amount = sp?.amount ?? parseAmount(p.amount) ?? (p.description ? parseSpoken(p.description).amount : null);
-    type = p.type === "income" || sp?.income ? "income" : "expense";
-    description = clean(sp?.description ?? p.description ?? p.text);
-    merchant = description;
+    type = sp?.withdrawal ? "transfer" : p.type === "income" || sp?.income ? "income" : "expense";
+    description = sp?.withdrawal ? t.cash.atmNote : clean(sp?.description ?? p.description ?? p.text);
+    merchant = sp?.withdrawal ? null : description;
     raw = p.text ? clean(p.text) : null;
     account = findAccountByHint(accounts, p.account ?? sp?.accountHint ?? null);
     // Lo dictado es intencional: no queda "por revisar" (salvo que falte el monto, que va a Pendientes)
@@ -212,6 +213,24 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     );
   }
 
+  // Retiro en cajero (Siri o SMS): pasa de la cuenta a Efectivo. No es gasto.
+  let toAccountId: string | null = null;
+  if (type === "transfer") {
+    if (account.type === "cash") account = fallback && fallback.type !== "cash" ? fallback : accounts.find((a) => !isDebt(a.type) && a.type !== "cash");
+    toAccountId = await ensureCashAccount(db, userId, t.accountType.cash);
+    if (!account || !toAccountId || toAccountId === account.id) {
+      return (
+        (await toInbox({ reason: "no_account", source, amount, type: "expense", note: t.cash.atmNote, card: walletCard, raw })) ?? {
+          ok: false,
+          status: 422,
+          message: t.ingest.noAccount,
+        }
+      );
+    }
+    description ??= t.cash.atmNote;
+    merchant = null;
+  }
+
   // Evita duplicados: el mismo pago puede llegar por Apple Pay Y por SMS del banco.
   if (source !== "siri") {
     const from = new Date(occurred_at.getTime() - DEDUPE_MINUTES * 60_000).toISOString();
@@ -233,8 +252,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   }
 
   const kind = type === "income" ? "income" : "expense";
-  let category_id = guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, kind);
-  if (!category_id && siriDirect) {
+  let category_id = type === "transfer" ? null : guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, kind);
+  if (!category_id && siriDirect && type !== "transfer") {
     // Siri sin categoría clara: "Otros gastos" / "Ingreso extra" para no dejarlo por revisar
     const pool = categories.filter((c) => c.kind === kind).sort((a, b) => b.sort - a.sort);
     category_id = (kind === "income" ? pool.find((c) => c.name === "Ingreso extra") : pool[0])?.id ?? null;
@@ -246,13 +265,14 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     type,
     amount,
     account_id: account.id,
+    to_account_id: toAccountId,
     category_id,
     merchant,
     description,
     occurred_at: occurred_at.toISOString(),
     source,
     raw,
-    needs_review: siriDirect ? false : !confident || !category_id,
+    needs_review: siriDirect ? false : type === "transfer" ? !confident : !confident || !category_id,
   };
   // Columnas de migraciones 0003 (wallet_card) y 0005 (client_id). Si faltan, se guarda sin ellas.
   const full: Record<string, unknown> = { ...row };
@@ -278,7 +298,10 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     );
   }
   const label = type === "income" ? t.ingest.income : t.ingest.expense;
-  const message = `${label} ${formatCOP(amount)}${merchant ? ` · ${merchant}` : ""} · ${account.name}`;
+  const message =
+    type === "transfer"
+      ? t.cash.ingested(formatCOP(amount), account.name)
+      : `${label} ${formatCOP(amount)}${merchant ? ` · ${merchant}` : ""} · ${account.name}`;
 
   // Notificaciones push (si están activadas). Nunca bloquean el registro.
   try {

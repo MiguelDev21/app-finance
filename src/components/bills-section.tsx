@@ -15,8 +15,10 @@ import { isDebt, type Account } from "@/lib/types";
 export function BillsSection({ bills, accounts, lang }: { bills: BillStatus[]; accounts: Account[]; lang: Lang }) {
   const t = getDict(lang);
   const b = t.bills;
-  const paid = bills.filter((x) => x.paid);
-  const pendingTotal = bills.filter((x) => !x.paid).reduce((s, x) => s + x.amount, 0);
+  const now = bills.filter((x) => x.thisMonth);
+  const later = bills.filter((x) => !x.thisMonth);
+  const paid = now.filter((x) => x.paid);
+  const pendingTotal = now.filter((x) => !x.paid).reduce((s, x) => s + x.amount, 0);
   const payAccounts = accounts
     .filter((a) => !isDebt(a.type) || a.type === "credit_card")
     .map((a) => ({ id: a.id, name: a.name, debt: isDebt(a.type) }));
@@ -47,14 +49,18 @@ export function BillsSection({ bills, accounts, lang }: { bills: BillStatus[]; a
         <Card className="space-y-4">
           <div>
             <div className="mb-1.5 flex flex-wrap justify-between gap-2 text-sm">
-              <span className="font-semibold">{b.paidCount(paid.length, bills.length)}</span>
+              <span className="font-semibold">{b.paidCount(paid.length, now.length)}</span>
               <span className="text-muted">{pendingTotal > 0 ? b.remaining(formatCOP(pendingTotal)) : b.allPaid}</span>
             </div>
-            <Progress value={percent(paid.length, bills.length)} tone="income" />
+            <Progress value={percent(paid.length, now.length || 1)} tone="income" />
           </div>
 
+          {[now, later].map((group, gi) =>
+            group.length === 0 ? null : (
+          <div key={gi} className="space-y-3">
+          {gi === 1 && <p className="pt-1 text-xs font-bold uppercase tracking-wide text-muted">{b.later}</p>}
           <ul className="space-y-3">
-            {bills.map((bill) => {
+            {group.map((bill) => {
               const late = !bill.paid && bill.inDays < 0;
               const soon = !bill.paid && bill.inDays >= 0 && bill.inDays <= 3;
               return (
@@ -66,9 +72,17 @@ export function BillsSection({ bills, accounts, lang }: { bills: BillStatus[]; a
                       <p className={`truncate text-xs ${late ? "font-semibold text-expense" : soon ? "font-semibold text-debt" : "text-muted"}`}>
                         {bill.paid ? b.paidOn(formatDay(bill.paid.paid_at, lang)) : b.dueIn(formatDay(bill.dueDate, lang), bill.inDays)}
                       </p>
+                      <p className="truncate text-[11px] text-muted">
+                        {b.freq[bill.frequency ?? "monthly"]}
+                        {bill.frequency === "biweekly" && ` · ${b.half(bill.period.endsWith("-1") ? 1 : 2)}`}
+                        {bill.paid && ` · ${b.next(formatDay(bill.nextDate, lang))}`}
+                      </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="font-bold tabular-nums">{formatCOP(bill.paid ? bill.paid.amount : bill.amount)}</p>
+                      <p className="font-bold tabular-nums">
+                        {!bill.paid && bill.amount_varies ? "≈ " : ""}
+                        {formatCOP(bill.paid ? bill.paid.amount : bill.amount)}
+                      </p>
                       {late && <Badge tone="expense">{b.overdue}</Badge>}
                       {soon && !late && <Badge tone="debt">{t.common.inDays(bill.inDays)}</Badge>}
                     </div>
@@ -82,7 +96,7 @@ export function BillsSection({ bills, accounts, lang }: { bills: BillStatus[]; a
                         </button>
                       </form>
                     ) : (
-                      <BillPayButton billId={bill.id} amount={bill.amount} defaultAccountId={bill.account_id} accounts={payAccounts} />
+                      <BillPayButton billId={bill.id} period={bill.period} amount={bill.amount} defaultAccountId={bill.account_id} accounts={payAccounts} />
                     )}
                     <Link
                       href={`/deudas/fijos/${bill.id}`}
@@ -95,6 +109,9 @@ export function BillsSection({ bills, accounts, lang }: { bills: BillStatus[]; a
               );
             })}
           </ul>
+          </div>
+            ),
+          )}
         </Card>
       )}
     </section>

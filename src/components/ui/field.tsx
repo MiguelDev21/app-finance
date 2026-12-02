@@ -32,7 +32,7 @@ export function Field({
   className?: string;
 }) {
   return (
-    <label className={cn("block space-y-1.5", className)}>
+    <label className={cn("block min-w-0 space-y-1.5", className)}>
       <span className="text-sm font-medium">{label}</span>
       {children}
       {hint && <span className="block text-xs text-muted">{hint}</span>}

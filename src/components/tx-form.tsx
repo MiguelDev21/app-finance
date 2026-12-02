@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { Banknote, TrendingUp } from "lucide-react";
+import { NEW_CASH } from "@/lib/cash";
 import { createTransaction, updateTransaction } from "@/app/actions/transactions";
 import { CategoryIcon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,7 @@ import { formatCOP } from "@/lib/money";
 import { catName } from "@/i18n";
 import { useT } from "@/i18n/client";
 import { Rich } from "@/i18n/rich";
+import { NewCategoryTile } from "@/components/category-new";
 import { isDebt, type Account, type Category, type InstallmentPlan, type Transaction, type TxType } from "@/lib/types";
 
 const TABS: TxType[] = ["expense", "income", "debt_payment", "transfer"];
@@ -24,6 +27,7 @@ export function TxForm({
   tx,
   payDebtId,
   prefill,
+  preset,
 }: {
   accounts: Account[];
   categories: Category[];
@@ -42,16 +46,24 @@ export function TxForm({
     accountId?: string | null;
     categoryId?: string | null;
   };
+  /** Atajos desde Cuentas/Inversiones: "Retirar a efectivo", "Aportar", "Mover". */
+  preset?: { type?: TxType; from?: string | null; to?: string | null; note?: string | null };
 }) {
-  const [type, setType] = useState<TxType>(tx?.type ?? prefill?.type ?? (payDebtId ? "debt_payment" : "expense"));
+  const [type, setType] = useState<TxType>(tx?.type ?? prefill?.type ?? preset?.type ?? (payDebtId ? "debt_payment" : "expense"));
   const [categoryId, setCategoryId] = useState<string | null>(tx?.category_id ?? prefill?.categoryId ?? null);
-  const [toAccount, setToAccount] = useState(tx?.to_account_id ?? payDebtId ?? "");
+  const [toAccount, setToAccount] = useState(tx?.to_account_id ?? payDebtId ?? preset?.to ?? "");
+  const [fromAccount, setFromAccount] = useState(tx?.account_id ?? prefill?.accountId ?? preset?.from ?? defaultAccountId ?? "");
+  const [note, setNote] = useState(tx?.description ?? prefill?.note ?? preset?.note ?? "");
+  const [localCats, setLocalCats] = useState<Category[]>([]);
   const [state, action, pending] = useActionState(tx ? updateTransaction : createTransaction, null);
   const { t } = useT();
 
   const assets = accounts.filter((a) => !isDebt(a.type));
   const debts = accounts.filter((a) => isDebt(a.type));
-  const cats = categories.filter((c) => c.kind === (type === "income" ? "income" : "expense"));
+  const cats = [...categories, ...localCats].filter((c) => c.kind === (type === "income" ? "income" : "expense"));
+  const cash = accounts.find((a) => a.type === "cash");
+  const cashTarget = cash?.id ?? NEW_CASH;
+  const withdrawing = type === "transfer" && toAccount === cashTarget;
   const plansForDest = useMemo(
     () => plans.filter((p) => p.account_id === toAccount && p.status === "active"),
     [plans, toAccount],
@@ -95,7 +107,7 @@ export function TxForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={fromLabel}>
-          <Select name="account_id" defaultValue={tx?.account_id ?? prefill?.accountId ?? defaultAccountId ?? ""} required>
+          <Select name="account_id" value={fromAccount} onChange={(e) => setFromAccount(e.target.value)} required>
             <option value="" disabled>
               {t.common.choose}
             </option>
@@ -109,10 +121,43 @@ export function TxForm({
                 {t.common.choose}
               </option>
               <AccountOptions list={toOptions} />
+              {type === "transfer" && !cash && <option value={NEW_CASH}>{t.cash.newOption}</option>}
             </Select>
           </Field>
         )}
       </div>
+
+      {type === "transfer" && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setToAccount(cashTarget);
+              if (fromAccount === cash?.id) setFromAccount(defaultAccountId && defaultAccountId !== cash?.id ? defaultAccountId : "");
+              if (!note) setNote(t.cash.atmNote);
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition active:scale-95",
+              withdrawing ? "border-text bg-text text-bg" : "border-border bg-surface",
+            )}
+          >
+            <Banknote className="size-4" /> {t.cash.atmChip}
+          </button>
+          {accounts.some((a) => a.type === "investment") && (
+            <a
+              href="/inversiones"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-muted active:scale-95"
+            >
+              <TrendingUp className="size-4" /> {t.invest.title}
+            </a>
+          )}
+        </div>
+      )}
+      {withdrawing && (
+        <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">
+          <Rich text={t.cash.atmExplain} />
+        </p>
+      )}
 
       {type === "debt_payment" && plansForDest.length > 0 && (
         <Field label={t.tx.planQuestion} hint={t.tx.planHint}>
@@ -146,6 +191,13 @@ export function TxForm({
                 <span className="line-clamp-2">{catName(c.name, t)}</span>
               </button>
             ))}
+            <NewCategoryTile
+              kind={type === "income" ? "income" : "expense"}
+              onCreated={(c) => {
+                setLocalCats((x) => [...x, c]);
+                setCategoryId(c.id);
+              }}
+            />
           </div>
         </div>
       )}
@@ -157,7 +209,7 @@ export function TxForm({
           </Field>
         )}
         <Field label={t.tx.note}>
-          <Input name="description" defaultValue={tx?.description ?? prefill?.note ?? ""} placeholder={t.tx.notePh} />
+          <Input name="description" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.tx.notePh} />
         </Field>
         <Field label={t.tx.date}>
           <Input
@@ -184,8 +236,9 @@ export function TxForm({
 
 function AccountOptions({ list }: { list: Account[] }) {
   const { t } = useT();
-  const assets = list.filter((a) => !isDebt(a.type));
+  const assets = list.filter((a) => !isDebt(a.type) && a.type !== "investment");
   const debts = list.filter((a) => isDebt(a.type));
+  const invest = list.filter((a) => a.type === "investment");
   return (
     <>
       {assets.length > 0 && (
@@ -203,6 +256,15 @@ function AccountOptions({ list }: { list: Account[] }) {
             <option key={a.id} value={a.id}>
               {a.name}
               {a.last4 ? ` ••${a.last4}` : ""}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {invest.length > 0 && (
+        <optgroup label={t.invest.title}>
+          {invest.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name} · {formatCOP(a.balance)}
             </option>
           ))}
         </optgroup>

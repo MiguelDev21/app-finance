@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, CreditCard, Home, Inbox, PieChart, Plus, Settings, Wallet } from "lucide-react";
+import { ArrowLeftRight, CreditCard, Home, Inbox, PieChart, Plus, Settings, TrendingUp, Wallet } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -11,9 +11,10 @@ import { cn } from "@/lib/cn";
 const NAV = [
   { href: "/inicio", key: "home", Icon: Home },
   { href: "/movimientos", key: "transactions", Icon: ArrowLeftRight },
-  { href: "/cuentas", key: "accounts", Icon: Wallet },
-  { href: "/deudas", key: "debts", Icon: CreditCard },
   { href: "/presupuestos", key: "budgets", Icon: PieChart },
+  { href: "/deudas", key: "debts", Icon: CreditCard },
+  { href: "/cuentas", key: "accounts", Icon: Wallet },
+  { href: "/inversiones", key: "investments", Icon: TrendingUp },
   { href: "/ajustes", key: "settings", Icon: Settings },
 ] as const;
 
@@ -112,7 +113,8 @@ export function BottomNav() {
   const path = usePathname();
   const { t } = useT();
   const keyboardOpen = useKeyboardOpen();
-  const items = [NAV[0], NAV[1], null, NAV[3], NAV[5]];
+  // Inicio · Movimientos · [+] · Presupuestos · Deudas  (Cuentas y Ajustes van arriba)
+  const items = [NAV[0], NAV[1], null, NAV[2], NAV[3]];
   return (
     <nav
       aria-hidden={keyboardOpen}
@@ -171,8 +173,11 @@ export function MobileTop({ pending = 0 }: { pending?: number }) {
               </span>
             )}
           </Link>
-          <Link href="/cuentas" className="rounded-full p-2 text-muted hover:text-text" aria-label={t.nav.accounts}>
+          <Link href="/cuentas" className="rounded-full p-2 text-muted hover:text-text active:scale-90" aria-label={t.nav.accounts}>
             <Wallet className="size-5" />
+          </Link>
+          <Link href="/ajustes" className="rounded-full p-2 text-muted hover:text-text active:scale-90" aria-label={t.nav.settings}>
+            <Settings className="size-5" />
           </Link>
         </div>
       </div>

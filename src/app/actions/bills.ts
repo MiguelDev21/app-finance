@@ -6,8 +6,12 @@ import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/data";
 import { periodKey } from "@/lib/dates";
 import { int, money, str, type ActionState } from "@/lib/form";
+import { BILL_FREQUENCIES, type BillFrequency } from "@/lib/types";
 
 function readBill(fd: FormData) {
+  const f = str(fd, "frequency") as BillFrequency | null;
+  const frequency: BillFrequency = f && BILL_FREQUENCIES.includes(f) ? f : "monthly";
+  const start = str(fd, "start_period");
   return {
     name: str(fd, "name"),
     amount: money(fd, "amount"),
@@ -15,8 +19,20 @@ function readBill(fd: FormData) {
     category_id: str(fd, "category_id"),
     account_id: str(fd, "account_id"),
     icon: str(fd, "icon") ?? "receipt",
+    frequency,
+    due_day2: frequency === "biweekly" ? (int(fd, "due_day2", 1, 31) ?? 30) : null,
+    start_period: frequency !== "monthly" && frequency !== "biweekly" && start && /^\d{4}-\d{2}$/.test(start) ? start : null,
+    amount_varies: fd.get("amount_varies") === "on",
   };
 }
+
+/** Columnas de la migración 0007: si aún no existe, se guarda sin ellas (queda mensual). */
+const EXTRA = ["frequency", "due_day2", "start_period", "amount_varies"] as const;
+const basic = (b: ReturnType<typeof readBill>) => {
+  const copy: Record<string, unknown> = { ...b };
+  for (const k of EXTRA) delete copy[k];
+  return copy;
+};
 
 export async function saveBill(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
@@ -25,9 +41,13 @@ export async function saveBill(_: ActionState, fd: FormData): Promise<ActionStat
   const b = readBill(fd);
   if (!b.name || !b.amount || !b.due_day) return { error: t.bills.errors.required };
 
-  const { error } = id
-    ? await supabase.from("recurring_bills").update(b).eq("id", id)
-    : await supabase.from("recurring_bills").insert({ ...b, user_id: user.id });
+  const save = (row: Record<string, unknown>) =>
+    id ? supabase.from("recurring_bills").update(row).eq("id", id) : supabase.from("recurring_bills").insert({ ...row, user_id: user.id });
+  let { error } = await save({ ...b });
+  if (error && /frequency|due_day2|start_period|amount_varies/.test(error.message)) {
+    if (b.frequency !== "monthly") return { error: t.bills.errors.migration };
+    ({ error } = await save(basic(b)));
+  }
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   redirect("/deudas#fijos");
@@ -43,7 +63,7 @@ export async function deleteBill(fd: FormData) {
 }
 
 /**
- * Marca un pago fijo como pagado este mes:
+ * Marca un pago fijo como pagado en su periodo (mes, quincena, semestre…):
  *  1. Registra el gasto en la cuenta elegida (baja el saldo o sube la deuda de la tarjeta).
  *  2. Guarda el pago del periodo. El mes siguiente vuelve a quedar pendiente.
  */
@@ -53,6 +73,8 @@ export async function payBill(_: ActionState, fd: FormData): Promise<ActionState
   const billId = str(fd, "bill_id");
   const accountId = str(fd, "account_id");
   const amount = money(fd, "amount");
+  const formPeriod = str(fd, "period");
+  const period = formPeriod && /^\d{4}-\d{2}(-[12])?$/.test(formPeriod) ? formPeriod : periodKey();
   if (!billId || !amount) return { error: t.bills.errors.required };
   if (!accountId) return { error: t.bills.errors.noAccount };
 
@@ -78,7 +100,7 @@ export async function payBill(_: ActionState, fd: FormData): Promise<ActionState
   const { error } = await supabase.from("bill_payments").insert({
     user_id: user.id,
     bill_id: billId,
-    period: periodKey(),
+    period,
     amount,
     transaction_id: tx.id,
   });
