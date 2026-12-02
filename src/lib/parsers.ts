@@ -17,6 +17,8 @@ export interface ParsedMessage {
   institutionId: string | null;
   isCredit: boolean; // mencionó tarjeta de crédito
   withdrawal: boolean; // retiro en cajero / avance: la plata pasa a efectivo
+  /** Últimos 4 de la cuenta destino ("a la cuenta *3232365263" → "5263"). Si es tuya, es un movimiento entre cuentas. */
+  destLast4?: string | null;
   ruleId: string | null;
   confidence: "high" | "low";
 }
@@ -45,10 +47,14 @@ const EXPENSE_WORDS =
 
 // $ 12.500 | $12,500.00 | COP 12.500 | 12.500 pesos
 const AMOUNT_RE = /(?:\$|cop|col\$)\s*([\d.,]+)|([\d.,]{3,})\s*(?:pesos|cop)\b/i;
+// "a la cuenta *3232365263", "a la cta 1234", "al Nequi 3001234567", "a la llave 300…"
+const DEST_RE = /\ba(?:l| la| tu)?\s+(?:cuenta|cta|nequi|daviplata|llave|celular|tarjeta)(?:\s+de\s+(?:ahorros|cr[eé]dito))?(?:\s+(?:no\.?|n[uú]mero))?\s*[*:#]?\s*(\d{4,})/i;
+// "desde tu cuenta *3212" (la de origen manda sobre cualquier otro *1234)
+const FROM_RE = /desde\s+(?:tu|su)\s+(?:cuenta|cta|tarjeta|t\.?\s?deb|t\.?\s?cred)[^*\d]{0,12}\*?\s*(\d{4})\b/i;
 const LAST4_RE = /(?:\*|terminad[ao] en|final(?:izada)? en|x{2,}|\.{3})\s*(\d{4})\b/i;
 // "en RAPPI COLOMBIA el ..." | "a JUAN PEREZ por ..." | "de MARIA LOPEZ." | "en: EXITO"
 const MERCHANT_RE =
-  /\b(?:en|a|de)\s*:?\s+([A-Za-zÁÉÍÓÚÑáéíóúñ0-9&*'.\- ]{2,40}?)(?=\s+(?:el|por|desde|con|hoy|fecha|a las|\d{1,2}[/:-])\b|[.,;\n]|$)/i;
+  /\b(?:en|a|de)\s*:?\s+([A-Za-zÁÉÍÓÚÑáéíóúñ0-9&*'.\- ]{2,40}?)(?=\s+(?:el|por|desde|con|hoy|fecha|a las|en tu|de tu|en su|de su|\d{1,2}[/:-])\b|[.,;\n]|$)/i;
 
 export function detectInstitution(text: string): string | null {
   for (const [id, re] of Object.entries(INSTITUTION_HINTS)) if (re.test(text)) return id;
@@ -95,13 +101,18 @@ export function parseMessage(text: string, rules: ParseRule[] = []): ParsedMessa
   // Sin palabras clave de ingreso, por seguridad se asume gasto (y queda "por revisar").
   const type: TxType = withdrawal ? "transfer" : income && !/(compra|pagaste|retiro)/i.test(clean) ? "income" : "expense";
   const merchantRaw = clean.match(MERCHANT_RE)?.[1]?.trim() ?? null;
-  const merchant = merchantRaw && !/^(tu|su|la|el|las|los|cta|cuenta|tarjeta|nequi|bancolombia)\b/i.test(merchantRaw) ? merchantRaw : null;
+  const dest = clean.match(DEST_RE)?.[1] ?? null;
+  const destLast4 = dest ? dest.slice(-4) : null;
+  const named = merchantRaw && !/^(tu|su|la|el|las|los|cta|cuenta|tarjeta|nequi|bancolombia)\b/i.test(merchantRaw) ? merchantRaw : null;
+  // Transferencias sin nombre: "Transferiste $90.000 … a la cuenta *3232365263" → "Transferencia a *5263"
+  const merchant = named ?? (destLast4 && !income ? `Transferencia a *${destLast4}` : null);
 
   return {
     amount,
     type,
     merchant,
-    last4: clean.match(LAST4_RE)?.[1] ?? null,
+    destLast4: income ? null : destLast4,
+    last4: clean.match(FROM_RE)?.[1] ?? clean.match(LAST4_RE)?.[1] ?? null,
     institutionId: detectInstitution(clean),
     isCredit: /tarjeta de cr[eé]dito|\btc\b|cr[eé]dito/i.test(clean),
     withdrawal,

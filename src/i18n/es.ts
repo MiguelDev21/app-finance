@@ -633,6 +633,8 @@ export const es = {
   ingest: {
     expense: "Gasto",
     income: "Ingreso",
+    emptyText: "No llegó el texto del mensaje. Si lo corriste a mano es normal: la automatización lo envía sola cuando llega el SMS.",
+    moved: (amount: string, from: string, to: string) => `Movimiento ${amount} · ${from} → ${to}`,
     duplicate: (a: string) => `Ya estaba registrado: ${a}`,
     noAccount: "Primero crea una cuenta en Pila",
     noAmount: "No encontré un monto en el mensaje",

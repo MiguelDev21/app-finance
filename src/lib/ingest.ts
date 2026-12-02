@@ -139,6 +139,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   let merchant: string | null = null;
   let description: string | null = null;
   let account: Account | undefined;
+  let ownTarget: Account | undefined;
   let source: TxSource;
   let raw: string | null = null;
   let confident = true;
@@ -177,6 +178,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   } else {
     source = p.kind;
     raw = [p.title, p.text].filter(Boolean).join("\n");
+    // Corrido a mano (sin mensaje): no se crea un pendiente vacío
+    if (!raw.trim()) return { ok: false, status: 400, message: t.ingest.emptyText };
     const parsed = parseMessage(`${p.sender ?? ""} ${raw}`, (ruleRows ?? []) as ParseRule[]);
     if (!parsed) {
       return (await toInbox({ reason: "unreadable", source, raw })) ?? { ok: false, status: 422, message: t.ingest.noAmount };
@@ -191,6 +194,16 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
       (parsed.last4 ? accounts.find((a) => a.last4 === parsed.last4) : undefined) ??
       pickByInstitution(accounts, parsed.institutionId, parsed.isCredit);
     if (!account) confident = false;
+    // ¿La cuenta destino es tuya? (sus últimos 4 coinciden con una de tus cuentas)
+    // → movimiento entre cuentas (o pago de una deuda), no un gasto.
+    if (type === "expense" && parsed.destLast4) {
+      const own = accounts.find((a) => a.last4 === parsed.destLast4 && a.id !== account?.id);
+      if (own) {
+        ownTarget = own;
+        type = isDebt(own.type) ? "debt_payment" : "transfer";
+        merchant = null;
+      }
+    }
   }
 
   if (!amount) {
@@ -214,8 +227,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   }
 
   // Retiro en cajero (Siri o SMS): pasa de la cuenta a Efectivo. No es gasto.
-  let toAccountId: string | null = null;
-  if (type === "transfer") {
+  let toAccountId: string | null = ownTarget?.id ?? null;
+  if (type === "transfer" && !ownTarget) {
     if (account.type === "cash") account = fallback && fallback.type !== "cash" ? fallback : accounts.find((a) => !isDebt(a.type) && a.type !== "cash");
     toAccountId = await ensureCashAccount(db, userId, t.accountType.cash);
     if (!account || !toAccountId || toAccountId === account.id) {
@@ -252,8 +265,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   }
 
   const kind = type === "income" ? "income" : "expense";
-  let category_id = type === "transfer" ? null : guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, kind);
-  if (!category_id && siriDirect && type !== "transfer") {
+  let category_id = type === "transfer" || type === "debt_payment" ? null : guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, kind);
+  if (!category_id && siriDirect && (type === "expense" || type === "income")) {
     // Siri sin categoría clara: "Otros gastos" / "Ingreso extra" para no dejarlo por revisar
     const pool = categories.filter((c) => c.kind === kind).sort((a, b) => b.sort - a.sort);
     category_id = (kind === "income" ? pool.find((c) => c.name === "Ingreso extra") : pool[0])?.id ?? null;
@@ -272,7 +285,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     occurred_at: occurred_at.toISOString(),
     source,
     raw,
-    needs_review: siriDirect ? false : type === "transfer" ? !confident : !confident || !category_id,
+    needs_review: siriDirect ? false : type === "transfer" || type === "debt_payment" ? !confident : !confident || !category_id,
   };
   // Columnas de migraciones 0003 (wallet_card) y 0005 (client_id). Si faltan, se guarda sin ellas.
   const full: Record<string, unknown> = { ...row };
@@ -299,7 +312,9 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   }
   const label = type === "income" ? t.ingest.income : t.ingest.expense;
   const message =
-    type === "transfer"
+    ownTarget
+      ? t.ingest.moved(formatCOP(amount), account.name, ownTarget.name)
+      : type === "transfer"
       ? t.cash.ingested(formatCOP(amount), account.name)
       : `${label} ${formatCOP(amount)}${merchant ? ` · ${merchant}` : ""} · ${account.name}`;
 
