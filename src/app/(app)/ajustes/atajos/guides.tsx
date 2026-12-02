@@ -365,6 +365,7 @@ function SmsGuide({ endpoint }: { endpoint: string }) {
         <UrlStep endpoint={endpoint} />
         <Steps
           steps={x.sms.steps}
+          fieldsAt={3}
           fields={[
             { k: "token", how: x.sameToken },
             { k: "kind", how: x.word, value: "sms" },
@@ -398,6 +399,7 @@ function AvisosGuide({ endpoint }: { endpoint: string }) {
         <UrlStep endpoint={endpoint} />
         <Steps
           steps={x.notif.steps}
+          fieldsAt={2}
           fields={[
             { k: "token", how: x.sameToken },
             { k: "kind", how: x.word, value: "notification" },

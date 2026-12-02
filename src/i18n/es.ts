@@ -596,6 +596,7 @@ export const es = {
           "En [[El mensaje contiene]] escribe **$**. Si quieres, en [[Remitente]] elige el número de tu banco.",
           "Marca [[Ejecutar inmediatamente]] → [[Siguiente]] → [[Nueva automatización en blanco]].",
           "Agrega [[Obtener contenido de URL]] con la misma URL, método [[POST]], cuerpo [[JSON]] y estos campos:",
+          "Para que te avise cada vez: agrega [[Obtener valor del diccionario]] con clave **message** y luego [[Mostrar notificación]] con el [[Valor del diccionario]]. Te sale “Gasto $… · …” apenas se registra.",
         ],
         text: "[[Entrada del atajo]] → toca la burbuja → [[Contenido]].",
         sender: "[[Entrada del atajo]] → toca la burbuja → [[Remitente]].",
@@ -605,9 +606,11 @@ export const es = {
         badge: "Si tu iOS lo tiene",
         intro: "Si en la lista de automatizaciones ves “Notificación”, Pila puede leer los avisos de las apps de tus bancos.",
         steps: [
-          "En Atajos → [[Automatización]] → [[+]], elige [[Notificación]] y selecciona la app del banco.",
-          "[[Ejecutar inmediatamente]] → [[Siguiente]] → [[Nueva automatización en blanco]].",
+          "En Atajos → [[Automatización]] → [[+]], elige [[Notificación]] (“Cuando recibo una notificación de…”) y selecciona las apps de tus bancos: Nu, Nequi, Bancolombia…",
+          "Verifica que quede en [[Ejecutar inmediatamente]]. El bloque “Recibir … de Ninguna parte” que aparece arriba es normal.",
           "Agrega [[Obtener contenido de URL]] con la misma URL, método [[POST]], cuerpo [[JSON]] y estos campos:",
+          "Para que te avise cada vez: agrega [[Obtener valor del diccionario]] con clave **message** y luego [[Mostrar notificación]] con el [[Valor del diccionario]]. Te sale “Gasto $… · …” apenas se registra.",
+          "Para probar sin mover plata: agrega también [[Recordatorios]] a la lista y crea un recordatorio “Enviaste $1.000” para dentro de un minuto. Cuando funcione, quita Recordatorios (ese de prueba queda en Pendientes porque no sabe de qué banco es: descártalo).",
         ],
         title2: "[[Entrada del atajo]] → [[Título]].",
         body: "[[Entrada del atajo]] → [[Cuerpo]].",
@@ -935,6 +938,10 @@ export const es = {
       name: "Escribe el nombre",
       exists: "Ya tienes una categoría con ese nombre",
     },
+  },
+  live: {
+    newTx: "Nuevo en Pila:",
+    pending: "Quedó en Pendientes:",
   },
   categories: {} as Record<string, string>,
 };

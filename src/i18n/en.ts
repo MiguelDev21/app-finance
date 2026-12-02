@@ -592,6 +592,7 @@ export const en: Dict = {
           "In [[Message Contains]] type **$**. Optionally, in [[Sender]] choose your bank's number.",
           "Select [[Run Immediately]] → [[Next]] → [[New Blank Automation]].",
           "Add [[Get Contents of URL]] with the same URL, method [[POST]], body [[JSON]] and these fields:",
+          "To get notified every time: add [[Get Dictionary Value]] with key **message**, then [[Show Notification]] with the [[Dictionary Value]]. You'll see “Expense $… · …” right away.",
         ],
         text: "[[Shortcut Input]] → tap the bubble → [[Content]].",
         sender: "[[Shortcut Input]] → tap the bubble → [[Sender]].",
@@ -601,9 +602,11 @@ export const en: Dict = {
         badge: "If your iOS has it",
         intro: "If you see “Notification” in the automation list, Pila can read your banking apps' alerts.",
         steps: [
-          "In Shortcuts → [[Automation]] → [[+]], choose [[Notification]] and select the bank's app.",
-          "[[Run Immediately]] → [[Next]] → [[New Blank Automation]].",
+          "In Shortcuts → [[Automation]] → [[+]], choose [[Notification]] (“When I receive a notification from…”) and select your bank apps: Nu, Nequi, Bancolombia…",
+          "Make sure it's set to [[Run Immediately]]. The “Receive … from Nowhere” block at the top is normal.",
           "Add [[Get Contents of URL]] with the same URL, method [[POST]], body [[JSON]] and these fields:",
+          "To get notified every time: add [[Get Dictionary Value]] with key **message**, then [[Show Notification]] with the [[Dictionary Value]]. You'll see “Expense $… · …” right away.",
+          "To test without moving money: also add [[Reminders]] to the list and create a reminder “Enviaste $1.000” due in a minute. Once it works, remove Reminders (that test lands in Pending because it doesn't know the bank: discard it).",
         ],
         title2: "[[Shortcut Input]] → [[Title]].",
         body: "[[Shortcut Input]] → [[Body]].",
@@ -931,6 +934,10 @@ export const en: Dict = {
       name: "Enter a name",
       exists: "You already have a category with that name",
     },
+  },
+  live: {
+    newTx: "New in Pila:",
+    pending: "Sent to Pending:",
   },
   categories: {
     Mercado: "Groceries",
