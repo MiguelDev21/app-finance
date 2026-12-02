@@ -63,3 +63,20 @@ export async function deleteCategory(fd: FormData) {
   if (id) await supabase.from("categories").delete().eq("id", id);
   revalidatePath("/", "layout");
 }
+
+/** Cambia las palabras clave de una categoría (separadas por coma). */
+export async function updateCategoryKeywords(fd: FormData) {
+  const { supabase } = await requireUser();
+  const id = str(fd, "id");
+  if (!id) return;
+  const keywords = [
+    ...new Set(
+      (str(fd, "keywords") ?? "")
+        .split(",")
+        .map((k) => k.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ].slice(0, 120);
+  await supabase.from("categories").update({ keywords }).eq("id", id);
+  revalidatePath("/presupuestos");
+}

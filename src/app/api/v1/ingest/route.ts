@@ -112,12 +112,23 @@ export async function POST(req: Request) {
     }
   }
 
-  const result = await ingest(db, tok.user_id, body);
+  // Pase lo que pase, el atajo siempre recibe JSON (si no, Atajos falla con
+  // "couldn't convert from Text to Dictionary" y no se sabe qué pasó).
+  let result: Awaited<ReturnType<typeof ingest>>;
+  try {
+    result = await ingest(db, tok.user_id, body);
+  } catch (e) {
+    console.error("[ingest] error", e);
+    const detail = e instanceof Error ? e.message : String(e);
+    return NextResponse.json({ ok: false, message: `Pila tuvo un error: ${detail}`.slice(0, 300) }, { status: 200 });
+  }
   await db.from("api_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", tok.id);
   return NextResponse.json(
     {
       ok: result.ok,
-      message: result.message,
+      // Si se ignoró (publicidad, avisos sin monto), no va "message": así el "Si … tiene
+      // cualquier valor" del atajo da falso y no sale ninguna notificación vacía.
+      message: result.ignored ? undefined : result.message,
       id: result.id,
       duplicate: result.duplicate ?? false,
       queued: result.queued ?? false,

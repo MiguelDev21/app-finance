@@ -927,6 +927,7 @@ export const es = {
     keywords: "Palabras clave (opcional)",
     keywordsHint: "Separadas por coma. Si un pago automático las trae, cae en esta categoría.",
     keywordsPh: "Ej. puppis, laika, veterinaria",
+    keywordsCount: (n: number) => (n ? `Palabras clave (${n})` : "Agregar palabras clave"),
     create: "Crear categoría",
     createUse: "Crear y usar",
     formTitle: "Nueva categoría",

@@ -923,6 +923,7 @@ export const en: Dict = {
     keywords: "Keywords (optional)",
     keywordsHint: "Comma separated. If an automatic payment contains them, it lands in this category.",
     keywordsPh: "E.g. petco, vet",
+    keywordsCount: (n: number) => (n ? `Keywords (${n})` : "Add keywords"),
     create: "Create category",
     createUse: "Create and use",
     formTitle: "New category",
@@ -956,5 +957,6 @@ export const en: Dict = {
     "Ingreso extra": "Extra income",
     Reembolso: "Refund",
     Transferencias: "Transfers",
+    Deportes: "Sports",
   },
 };

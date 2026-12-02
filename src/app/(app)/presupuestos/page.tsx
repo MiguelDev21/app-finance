@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, Plus, Trash2, TrendingUp } from "lucide-react";
 import { setBudget } from "@/app/actions/budgets";
-import { deleteCategory } from "@/app/actions/categories";
+import { deleteCategory, updateCategoryKeywords } from "@/app/actions/categories";
 import { CategoryIcon } from "@/components/icon";
 import { NewCategoryForm } from "@/components/category-new";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export async function generateMetadata() {
 // Las que vienen por defecto no se borran desde aquí (los atajos las usan para autocategorizar)
 const DEFAULTS = new Set([
   "Mercado", "Comida y domicilios", "Transporte", "Vivienda", "Servicios", "Suscripciones", "Salud", "Compras",
-  "Entretenimiento", "Educación", "Cuidado personal", "Otros gastos", "Salario", "Ingreso extra", "Reembolso", "Transferencias",
+  "Entretenimiento", "Educación", "Cuidado personal", "Otros gastos", "Salario", "Ingreso extra", "Reembolso", "Transferencias", "Deportes",
 ]);
 
 export default async function Presupuestos() {
@@ -139,6 +139,26 @@ export default async function Presupuestos() {
                   {b ? b_.update : b_.set}
                 </Button>
               </form>
+              {/* Palabras con las que Siri, los SMS y los avisos reconocen esta categoría */}
+              <details className="group mt-3">
+                <summary className="cursor-pointer list-none text-xs font-semibold text-muted hover:text-text">
+                  {t.cats.keywordsCount((c.keywords ?? []).length)} <span className="group-open:hidden">›</span>
+                </summary>
+                <form action={updateCategoryKeywords} className="mt-2 space-y-2">
+                  <input type="hidden" name="id" value={c.id} />
+                  <textarea
+                    name="keywords"
+                    defaultValue={(c.keywords ?? []).join(", ")}
+                    rows={3}
+                    className="w-full rounded-xl border border-border bg-surface-2 p-2.5 text-sm"
+                    placeholder={t.cats.keywordsPh}
+                  />
+                  <p className="text-[11px] text-muted">{t.cats.keywordsHint}</p>
+                  <Button type="submit" variant="outline" size="sm">
+                    {t.common.save}
+                  </Button>
+                </form>
+              </details>
             </Card>
           );
         })}
