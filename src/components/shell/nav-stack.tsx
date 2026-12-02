@@ -1,103 +1,71 @@
 "use client";
 
 /**
- * Navegación tipo app nativa (pestañas) sobre el historial del navegador.
+ * Navegación tipo app (pestañas), hecha para que NUNCA se bloquee:
  *
- *  • Pestañas principales (Inicio, Movimientos, Presupuestos, Deudas): son la "raíz".
- *    Cambiar de pestaña no se acumula en el historial y desde una pestaña no hay "atrás".
- *  • Secciones (Ajustes, Cuentas, Pendientes, Registrar…): se abren encima de la pestaña
- *    en la que estabas. Abrir otra sección no se apila: atrás siempre vuelve a la pestaña.
- *  • Dentro de una sección (Ajustes → Atajos → Apple Pay) sí se apila normal.
+ *  • Pestañas (Inicio, Movimientos, Presupuestos, Deudas): se cambian con replace,
+ *    así no se acumulan en el historial.
+ *  • Secciones (Ajustes, Cuentas, Pendientes, Registrar): desde una pestaña se abren
+ *    encima (push); desde otra sección la reemplazan (replace). Atrás → la pestaña.
+ *  • Si desde una sección vuelves a una pestaña, se intenta quitar la sección del
+ *    historial con history.go(); si el navegador no responde en 350 ms, se navega
+ *    igual (replace). Nada depende de que el historial cuadre.
  *
- * Llevamos una copia del historial de la app en sessionStorage ("pila_stack") para saber
- * cuántos pasos hay que devolver con history.go() antes de cambiar de pestaña.
+ * El estado vive solo en memoria (se reinicia al abrir la app): no hay copias
+ * guardadas que se puedan desincronizar.
  */
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 export const MAIN_TABS = ["/inicio", "/movimientos", "/presupuestos", "/deudas"];
-const KEY = "pila_stack";
-const AFTER = "pila_after_pop";
-const REPLACE = "pila_replace";
-
 const base = (p: string) => p.split("?")[0].split("#")[0];
 export const isMainTab = (p: string) => MAIN_TABS.includes(base(p));
 
-function read(): string[] {
-  try {
-    const v = JSON.parse(sessionStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v : [];
-  } catch {
-    return [];
-  }
-}
-function write(s: string[]) {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(s.slice(-30)));
-  } catch {
-    /* modo privado */
-  }
-}
-const flag = {
-  set: (k: string, v: string) => {
-    try {
-      sessionStorage.setItem(k, v);
-    } catch {}
-  },
-  take: (k: string) => {
-    try {
-      const v = sessionStorage.getItem(k);
-      sessionStorage.removeItem(k);
-      return v;
-    } catch {
-      return null;
-    }
-  },
-};
+// Cuántas páginas pusimos encima de la pestaña (solo lo que sabemos con certeza)
+let depth = 0;
+let prevPath: string | null = null;
+let currentPath: string | null = null;
 
 type Router = ReturnType<typeof useRouter>;
-type Mode = "push" | "replace";
 
-/** Vuelve a la raíz (la pestaña) y desde ahí navega a href. */
-function fromRoot(router: Router, href: string, mode: Mode) {
-  const n = read().length;
-  if (n <= 1) {
-    if (mode === "replace") flag.set(REPLACE, "1");
-    router[mode](href);
+function goTab(router: Router, href: string) {
+  if (depth <= 0) {
+    router.replace(href);
     return;
   }
-  flag.set(AFTER, JSON.stringify({ href, mode, at: Date.now() }));
-  window.history.go(-(n - 1));
+  // Volver hasta la pestaña y cambiarla, con red de seguridad si no hay a dónde volver.
+  const steps = depth;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("popstate", onPop);
+    depth = 0;
+    router.replace(href);
+  };
+  const onPop = () => setTimeout(finish, 30);
+  window.addEventListener("popstate", onPop);
+  window.history.go(-steps);
+  setTimeout(finish, 350);
 }
 
-export function useAppNav() {
-  const router = useRouter();
-  return {
-    /** Ir a una pestaña principal: el historial queda solo con ella. */
-    tab: (href: string) => fromRoot(router, href, "replace"),
-    /** Abrir una sección encima de la pestaña actual (sin apilar secciones). */
-    section: (href: string) => fromRoot(router, href, "push"),
-    /** Atrás de verdad si la página anterior es href; si no, la reemplaza. */
-    back: (href: string) => {
-      const s = read();
-      if (s.length >= 2 && base(s[s.length - 2]) === base(href)) router.back();
-      else {
-        flag.set(REPLACE, "1");
-        router.replace(href);
-      }
-    },
-  };
+function goSection(router: Router, href: string) {
+  if (!currentPath || isMainTab(currentPath)) {
+    depth = 1;
+    router.push(href);
+  } else {
+    router.replace(href);
+  }
 }
 
 const plain = (e: React.MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
-
 type LinkProps = Omit<React.ComponentProps<typeof Link>, "href"> & { href: string };
 
 /** Enlace a una pestaña principal (barra inferior, barra lateral, logo). */
 export function TabLink({ href, onClick, ...p }: LinkProps) {
-  const nav = useAppNav();
+  const router = useRouter();
   return (
     <Link
       href={href}
@@ -105,7 +73,7 @@ export function TabLink({ href, onClick, ...p }: LinkProps) {
         onClick?.(e);
         if (e.defaultPrevented || !plain(e)) return;
         e.preventDefault();
-        nav.tab(href);
+        goTab(router, href);
       }}
       {...p}
     />
@@ -114,7 +82,7 @@ export function TabLink({ href, onClick, ...p }: LinkProps) {
 
 /** Enlace a una sección (íconos de arriba, botón Registrar). */
 export function SectionLink({ href, onClick, ...p }: LinkProps) {
-  const nav = useAppNav();
+  const router = useRouter();
   return (
     <Link
       href={href}
@@ -122,16 +90,16 @@ export function SectionLink({ href, onClick, ...p }: LinkProps) {
         onClick?.(e);
         if (e.defaultPrevented || !plain(e)) return;
         e.preventDefault();
-        nav.section(href);
+        goSection(router, href);
       }}
       {...p}
     />
   );
 }
 
-/** "‹ Volver": usa el atrás del historial cuando corresponde, para no apilar páginas. */
+/** "‹ Volver": si la página anterior es esa, usa atrás; si no, la reemplaza. */
 export function BackLink({ href, onClick, ...p }: LinkProps) {
-  const nav = useAppNav();
+  const router = useRouter();
   return (
     <Link
       href={href}
@@ -139,82 +107,34 @@ export function BackLink({ href, onClick, ...p }: LinkProps) {
         onClick?.(e);
         if (e.defaultPrevented || !plain(e)) return;
         e.preventDefault();
-        nav.back(href);
+        if (prevPath && base(prevPath) === base(href) && depth > 1) router.back();
+        else router.replace(href);
       }}
       {...p}
     />
   );
 }
 
-/** Lleva la copia del historial. Va una sola vez en el layout de la app. */
+/** Lleva la cuenta de páginas encima de la pestaña. Va una vez en el layout de la app. */
 export function NavStackTracker() {
   const pathname = usePathname();
-  const search = useSearchParams();
-  const router = useRouter();
-  const popped = useRef(false);
-  const booted = useRef(false);
 
   useEffect(() => {
     const onPop = () => {
-      popped.current = true;
+      depth = Math.max(0, depth - 1);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   useEffect(() => {
-    const qs = search.toString();
-    const path = qs ? `${pathname}?${qs}` : pathname;
-    let s = read();
-
-    // Primera vez en esta carga: arrancamos con la página actual como raíz.
-    if (!booted.current) {
-      booted.current = true;
-      popped.current = false;
-      if (!s.length || base(s[s.length - 1]) !== pathname) write([path]);
-      return;
-    }
-
-    if (popped.current) {
-      popped.current = false;
-      // Atrás (gesto o botón): recortamos hasta la página a la que volvimos
-      let i = s.lastIndexOf(path);
-      if (i < 0) for (let j = s.length - 1; j >= 0; j--) if (base(s[j]) === pathname) { i = j; break; }
-      s = i >= 0 ? s.slice(0, i + 1) : [...s.slice(0, -1), path];
-      write(s.length ? s : [path]);
-      const after = flag.take(AFTER);
-      if (after) {
-        const { href, mode, at } = JSON.parse(after) as { href: string; mode: Mode; at: number };
-        // Solo si viene de un cambio de pestaña reciente (no de un gesto viejo)
-        if (Date.now() - at < 4000 && (base(href) !== pathname || mode === "push")) {
-          if (mode === "replace") flag.set(REPLACE, "1");
-          router[mode](href);
-        }
-      }
-      return;
-    }
-
-    if (flag.take(REPLACE)) {
-      s[Math.max(0, s.length - 1)] = path;
-      write(s);
-      return;
-    }
-    if (s[s.length - 1] === path) return;
-
-    // Llegaste a una pestaña principal por otro camino (p. ej. después de guardar un movimiento):
-    // se limpia el historial para que desde la pestaña no haya "atrás".
-    if (isMainTab(pathname) && s.length >= 1 && !(s.length === 1 && base(s[0]) === pathname)) {
-      write([...s, path]);
-      flag.set(AFTER, JSON.stringify({ href: path, mode: "replace", at: Date.now() }));
-      window.history.go(-s.length);
-      return;
-    }
-
-    // Mismo lugar con otros filtros (mes, tipo…): no suma un paso nuevo
-    if (s.length && base(s[s.length - 1]) === pathname) s[s.length - 1] = path;
-    else s.push(path);
-    write(s);
-  }, [pathname, search, router]);
+    if (pathname === currentPath) return;
+    prevPath = currentPath;
+    currentPath = pathname;
+    if (isMainTab(pathname)) depth = 0;
+    // Dentro de una sección (Ajustes → Atajos → Apple Pay) suma un paso
+    else if (prevPath && !isMainTab(prevPath) && pathname.startsWith(`${base(prevPath)}/`)) depth += 1;
+  }, [pathname]);
 
   return null;
 }

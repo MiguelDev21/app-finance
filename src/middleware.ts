@@ -8,7 +8,7 @@ const INSTANT = ["/abrir", "/splash", "/sw.js", "/manifest.webmanifest", "/icon"
 
 export async function middleware(request: NextRequest) {
   const p = request.nextUrl.pathname;
-  if (INSTANT.some((x) => p === x || p.startsWith(`${x}/`) || p.startsWith(`${x}?`))) return NextResponse.next();
+  if (p === "/" || INSTANT.some((x) => p === x || p.startsWith(`${x}/`) || p.startsWith(`${x}?`))) return NextResponse.next();
 
   let response = NextResponse.next({ request });
 

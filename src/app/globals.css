@@ -82,7 +82,8 @@
 
 html,
 body {
-  background: var(--bg);
+  /* !important: le gana al fondo oscuro de arranque que trae <html> inline */
+  background: var(--bg) !important;
   color: var(--text);
   -webkit-tap-highlight-color: transparent;
 }

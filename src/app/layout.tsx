@@ -10,6 +10,7 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakart
 // [ancho px, alto px, ancho pantalla, alto pantalla, densidad] de los iPhone más comunes
 const SPLASH_SIZES: [number, number, number, number, number][] = [
   [1320, 2868, 440, 956, 3], // 16 Pro Max / 17 Pro Max
+  [1260, 2736, 420, 912, 3], // iPhone Air
   [1206, 2622, 402, 874, 3], // 16 Pro / 17 / 17 Pro
   [1290, 2796, 430, 932, 3], // 14 Pro Max, 15 Plus/Pro Max, 16 Plus
   [1179, 2556, 393, 852, 3], // 14 Pro, 15, 15 Pro, 16
@@ -52,7 +53,13 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang === "en" ? "en" : "es-CO"} suppressHydrationWarning className={jakarta.variable}>
+    <html
+      lang={lang === "en" ? "en" : "es-CO"}
+      suppressHydrationWarning
+      className={jakarta.variable}
+      // Fondo oscuro de la marca desde el primer instante (antes de que cargue el CSS): nada de blanco
+      style={{ backgroundColor: "#0F1A14" }}
+    >
       <body className="font-sans antialiased">
         <ThemeProvider>
           <I18nProvider lang={lang}>{children}</I18nProvider>

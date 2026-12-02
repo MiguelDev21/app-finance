@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { ensureCashAccount, NEW_CASH } from "@/lib/cash";
 import { requireUser } from "@/lib/data";
 import { money, str, type ActionState } from "@/lib/form";
@@ -62,7 +62,7 @@ export async function createTransaction(_: ActionState, fd: FormData): Promise<A
     await supabase.from("inbox_items").update({ status: "done", transaction_id: created.id }).eq("id", inboxId);
   }
   revalidatePath("/", "layout");
-  redirect(str(fd, "redirect_to") ?? "/movimientos");
+  redirect(str(fd, "redirect_to") ?? "/movimientos", RedirectType.replace);
 }
 
 export async function updateTransaction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -83,7 +83,7 @@ export async function updateTransaction(_: ActionState, fd: FormData): Promise<A
     .eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
-  redirect("/movimientos");
+  redirect("/movimientos", RedirectType.replace);
 }
 
 export async function deleteTransaction(fd: FormData) {
@@ -91,7 +91,7 @@ export async function deleteTransaction(fd: FormData) {
   const id = str(fd, "id");
   if (id) await supabase.from("transactions").delete().eq("id", id);
   revalidatePath("/", "layout");
-  redirect("/movimientos");
+  redirect("/movimientos", RedirectType.replace);
 }
 
 export async function markReviewed(fd: FormData) {
