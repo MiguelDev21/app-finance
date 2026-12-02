@@ -405,6 +405,7 @@ function AvisosGuide({ endpoint }: { endpoint: string }) {
             { k: "kind", how: x.word, value: "notification" },
             { k: "title", how: x.notif.title2 },
             { k: "text", how: x.notif.body },
+            { k: "sender", how: x.notif.app },
           ]}
         />
       </StepCard>

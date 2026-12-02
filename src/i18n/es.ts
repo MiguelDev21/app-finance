@@ -614,6 +614,7 @@ export const es = {
         ],
         title2: "[[Entrada del atajo]] → [[Título]].",
         body: "[[Entrada del atajo]] → [[Cuerpo]].",
+        app: "[[Entrada del atajo]] → [[App]]. Importante: así Pila sabe de qué banco salió la plata (el texto a veces nombra el banco de destino).",
       },
       siri: {
         title: "“Oye Siri, gasto en Pila”",

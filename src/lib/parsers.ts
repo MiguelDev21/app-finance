@@ -17,6 +17,9 @@ export interface ParsedMessage {
   institutionId: string | null;
   isCredit: boolean; // mencionó tarjeta de crédito
   withdrawal: boolean; // retiro en cajero / avance: la plata pasa a efectivo
+  /** Banco de la cuenta destino ("…en su cuenta de Nequi") y a quién se le envió (nombre, puede venir con ***). */
+  destInstitutionId?: string | null;
+  recipient?: string | null;
   /** Últimos 4 de la cuenta destino ("a la cuenta *3232365263" → "5263"). Si es tuya, es un movimiento entre cuentas. */
   destLast4?: string | null;
   ruleId: string | null;
@@ -81,6 +84,38 @@ export function detectInstitution(text: string): string | null {
   return null;
 }
 
+// "…en su cuenta de Nequi S.A.", "…a la cuenta de Bancolombia", "…a tu llave …": eso es el DESTINO
+const DEST_CLAUSE = /\b(?:en|a)\s+(?:su|la|tu)\s+(?:cuenta|llave|tarjeta)(?:\s+de)?\s+[^.\n]*/gi;
+// "Le enviaste a Mig***** Áng**** en su cuenta de Nequi" → "Mig***** Áng****"
+const RECIPIENT_RE =
+  /(?:le\s+)?(?:enviaste|transferiste|pagaste|giraste)\s+(?:\$\s?[\d.,]+\s+)?a\s+(.+?)(?=\s+(?:en|a)\s+(?:su|la|tu)\s+(?:cuenta|llave)|\s+por\s|[.\n]|$)/i;
+
+/** El banco de ORIGEN: se busca en el texto quitando la parte que habla del destino. */
+export function originInstitution(text: string) {
+  return detectInstitution(text.replace(DEST_CLAUSE, " "));
+}
+export function destinationInstitution(text: string) {
+  const m = text.match(DEST_CLAUSE);
+  return m ? detectInstitution(m.join(" ")) : null;
+}
+
+/**
+ * ¿El nombre (a veces enmascarado: "Mig***** Áng**** Bah******") es el del usuario?
+ * Cada pedazo visible debe ser el comienzo de una palabra de su nombre; mínimo 2 que coincidan.
+ */
+export function isOwnName(masked: string | null | undefined, fullName: string | null | undefined) {
+  if (!masked || !fullName) return false;
+  const n = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const mine = n(fullName).split(/\s+/).filter((w) => w.length > 1);
+  const parts = n(masked)
+    .split(/\s+/)
+    .map((w) => w.replace(/\*+/g, "").replace(/[^a-z]/g, ""))
+    .filter((w) => w.length >= 2);
+  if (parts.length === 0 || mine.length === 0) return false;
+  const hits = parts.filter((p) => mine.some((w) => w.startsWith(p) || p.startsWith(w))).length;
+  return hits >= 2 && hits >= Math.ceil(parts.length / 2);
+}
+
 /** Aplica primero las reglas del usuario y luego el parser genérico. */
 export function parseMessage(text: string, rules: ParseRule[] = []): ParsedMessage | null {
   const clean = text.replace(/\s+/g, " ").trim();
@@ -133,12 +168,15 @@ export function parseMessage(text: string, rules: ParseRule[] = []): ParsedMessa
     merchant,
     destLast4: income ? null : destLast4,
     last4: clean.match(FROM_RE)?.[1] ?? clean.match(LAST4_RE)?.[1] ?? null,
-    institutionId: detectInstitution(clean),
+    institutionId: originInstitution(clean),
+    destInstitutionId: income ? null : destinationInstitution(clean),
+    recipient: income ? null : (clean.match(RECIPIENT_RE)?.[1]?.trim() ?? null),
     isCredit: /tarjeta de cr[eé]dito|\btc\b|cr[eé]dito/i.test(clean),
     withdrawal,
     ruleId: null,
     // El parser genérico nunca es "seguro": todo lo que lee queda para revisar,
     // salvo que traiga monto, tipo claro y comercio.
-    confidence: withdrawal || ((income || expense) && merchant) ? "high" : "low",
+    // Un ingreso con monto es claro aunque no diga de quién ("Te enviaron $1 por Bre-B")
+    confidence: withdrawal || income || (expense && merchant) ? "high" : "low",
   };
 }

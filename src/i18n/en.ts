@@ -610,6 +610,7 @@ export const en: Dict = {
         ],
         title2: "[[Shortcut Input]] → [[Title]].",
         body: "[[Shortcut Input]] → [[Body]].",
+        app: "[[Shortcut Input]] → [[App]]. Important: this tells Pila which bank the money left from (the text sometimes names the destination bank).",
       },
       siri: {
         title: "“Hey Siri, expense in Pila”",

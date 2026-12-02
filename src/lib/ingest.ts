@@ -5,7 +5,7 @@ import { ensureCashAccount } from "@/lib/cash";
 import { guessCategory } from "@/lib/categorize";
 import { numAccount } from "@/lib/data";
 import { formatCOP, parseAmount } from "@/lib/money";
-import { parseMessage, looksLikeMovement } from "@/lib/parsers";
+import { parseMessage, looksLikeMovement, detectInstitution, isOwnName } from "@/lib/parsers";
 import { parseSpoken } from "@/lib/spoken";
 import { catName, getDict, isLang } from "@/i18n";
 import { monthRange } from "@/lib/dates";
@@ -66,7 +66,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   const [{ data: accRows }, { data: catRows }, { data: profile }, { data: ruleRows }] = await Promise.all([
     db.from("accounts").select("*").eq("user_id", userId).eq("is_archived", false),
     db.from("categories").select("*").eq("user_id", userId),
-    db.from("profiles").select("default_account_id").eq("id", userId).single(),
+    db.from("profiles").select("default_account_id, full_name").eq("id", userId).single(),
     db.from("parse_rules").select("*").eq("user_id", userId).eq("is_active", true),
   ]);
   const accounts = (accRows ?? []).map(numAccount);
@@ -195,11 +195,29 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     merchant = parsed.merchant;
     confident = parsed.confidence === "high";
     const rule = (ruleRows ?? []).find((r) => r.id === parsed.ruleId);
+    // La app que mandó el aviso (Nu, Nequi…) es la cuenta de origen: manda sobre lo que diga el texto,
+    // porque el texto suele nombrar el banco DESTINO ("…en su cuenta de Nequi").
+    const appInstitution = p.sender ? detectInstitution(p.sender) : null;
     account =
       accounts.find((a) => a.id === rule?.account_id) ??
       (parsed.last4 ? accounts.find((a) => a.last4 === parsed.last4) : undefined) ??
+      pickByInstitution(accounts, appInstitution, parsed.isCredit) ??
       pickByInstitution(accounts, parsed.institutionId, parsed.isCredit);
     if (!account) confident = false;
+    // ¿Te enviaste plata a ti mismo? ("Le enviaste a Mig***** Áng****… en su cuenta de Nequi")
+    // Si el nombre es el tuyo y tienes cuenta en ese banco → movimiento entre tus cuentas.
+    if (type === "expense" && parsed.destInstitutionId && isOwnName(parsed.recipient, profile?.full_name)) {
+      const own = pickByInstitution(
+        accounts.filter((a) => a.id !== account?.id),
+        parsed.destInstitutionId,
+        false,
+      );
+      if (own) {
+        ownTarget = own;
+        type = isDebt(own.type) ? "debt_payment" : "transfer";
+        merchant = null;
+      }
+    }
     // ¿La cuenta destino es tuya? (sus últimos 4 coinciden con una de tus cuentas)
     // → movimiento entre cuentas (o pago de una deuda), no un gasto.
     if (type === "expense" && parsed.destLast4) {
@@ -221,6 +239,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
       }
     );
   }
+  const resolvedAccount = account; // antes de usar la cuenta por defecto
   account ??= fallback;
   if (!account) {
     return (
@@ -250,6 +269,52 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     merchant = null;
   }
 
+  // Plata que te mandaste tú mismo: el aviso de la cuenta que RECIBE no es un ingreso nuevo,
+  // es la otra mitad del movimiento que ya registró la cuenta que envió.
+  if (source !== "siri" && type === "income") {
+    const from = new Date(occurred_at.getTime() - DEDUPE_MINUTES * 60_000).toISOString();
+    const to = new Date(occurred_at.getTime() + DEDUPE_MINUTES * 60_000).toISOString();
+    const { data: mirror } = await db
+      .from("transactions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("type", "transfer")
+      // Si no se sabe a qué cuenta llegó, se busca en todas tus cuentas
+      .in("to_account_id", resolvedAccount ? [resolvedAccount.id] : accounts.map((a) => a.id))
+      .eq("amount", amount)
+      .gte("occurred_at", from)
+      .lte("occurred_at", to)
+      .limit(1);
+    if (mirror && mirror.length) {
+      return { ok: true, status: 200, duplicate: true, id: mirror[0].id, message: t.ingest.duplicate(formatCOP(amount)) };
+    }
+  }
+  // Y al revés: si el aviso de la cuenta que recibe llegó primero (quedó como ingreso),
+  // ese ingreso se convierte en el movimiento entre cuentas en vez de crear otro.
+  if (source !== "siri" && ownTarget && type === "transfer") {
+    const from = new Date(occurred_at.getTime() - DEDUPE_MINUTES * 60_000).toISOString();
+    const to = new Date(occurred_at.getTime() + DEDUPE_MINUTES * 60_000).toISOString();
+    const { data: early } = await db
+      .from("transactions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("type", "income")
+      .in("account_id", accounts.map((a) => a.id))
+      .eq("amount", amount)
+      .in("source", ["sms", "notification"])
+      .gte("occurred_at", from)
+      .lte("occurred_at", to)
+      .limit(1);
+    if (early && early.length) {
+      await db
+        .from("transactions")
+        .update({ type: "transfer", account_id: account.id, to_account_id: ownTarget.id, category_id: null, merchant: null, needs_review: false })
+        .eq("id", early[0].id)
+        .eq("user_id", userId);
+      return { ok: true, status: 200, id: early[0].id, message: t.ingest.moved(formatCOP(amount), account.name, ownTarget.name) };
+    }
+  }
+
   // Evita duplicados: el mismo pago puede llegar por Apple Pay Y por SMS del banco.
   if (source !== "siri") {
     const from = new Date(occurred_at.getTime() - DEDUPE_MINUTES * 60_000).toISOString();
@@ -272,6 +337,10 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
 
   const kind = type === "income" ? "income" : "expense";
   let category_id = type === "transfer" || type === "debt_payment" ? null : guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, kind);
+  // Ingreso sin categoría clara (p. ej. "Te enviaron $1 por Bre-B") → "Ingreso extra", así queda completo
+  if (!category_id && type === "income") {
+    category_id = categories.find((c) => c.kind === "income" && c.name === "Ingreso extra")?.id ?? null;
+  }
   if (!category_id && siriDirect && (type === "expense" || type === "income")) {
     // Siri sin categoría clara: "Otros gastos" / "Ingreso extra" para no dejarlo por revisar
     const pool = categories.filter((c) => c.kind === kind).sort((a, b) => b.sort - a.sort);

@@ -10,6 +10,30 @@ export const maxDuration = 60;
 
 const KINDS = ["wallet", "sms", "notification", "quick"];
 
+/** Nombre de la app que mandó la notificación, si viene dentro del objeto ("App", "bundleIdentifier"…). */
+function appOf(v: unknown, depth = 0): string {
+  if (!v || typeof v !== "object" || depth > 3) return "";
+  if (Array.isArray(v)) {
+    for (const x of v) {
+      const a = appOf(x, depth + 1);
+      if (a) return a;
+    }
+    return "";
+  }
+  const o = v as Record<string, unknown>;
+  for (const k of Object.keys(o)) {
+    if (["app", "appname", "application", "applicationname", "bundleidentifier", "bundleid", "source", "sender"].includes(k.toLowerCase())) {
+      const val = o[k];
+      if (typeof val === "string" && val.trim()) return val.trim();
+      if (val && typeof val === "object") {
+        const inner = appOf(val, depth + 1) || asText(val, depth + 1);
+        if (inner) return inner;
+      }
+    }
+  }
+  return "";
+}
+
 /**
  * Atajos a veces manda la notificación o el mensaje completo (un objeto) en vez del texto,
  * p. ej. si en el campo queda "Shortcut Input". Lo convertimos a texto en vez de rechazarlo.
@@ -98,11 +122,18 @@ export async function POST(req: Request) {
   if (!body || !KINDS.includes(body.kind)) {
     return NextResponse.json({ ok: false, message: "kind debe ser wallet, sms, notification o quick" }, { status: 400 });
   }
+  if (body.kind === "quick") {
+    // Lo dictado por Siri también puede llegar como objeto: lo pasamos a texto
+    const q = body as { text?: unknown; description?: unknown };
+    if (q.text !== undefined) q.text = asText(q.text).slice(0, 500) || undefined;
+    if (q.description !== undefined) q.description = asText(q.description).slice(0, 300) || undefined;
+  }
   if (body.kind === "sms" || body.kind === "notification") {
     const b = body as { text: unknown; title?: unknown; sender?: unknown };
     const text = asText(b.text).slice(0, 2000);
     const title = asText(b.title).slice(0, 300);
-    const sender = asText(b.sender).slice(0, 120);
+    // La app de origen: el campo "sender" o, si no viene, la que traiga la notificación completa
+    const sender = (asText(b.sender) || appOf(b.text) || appOf(b.title)).slice(0, 120);
     // Si el texto repite el título (pasa cuando llega el objeto completo), no lo duplicamos
     b.text = title && text.startsWith(title) ? text.slice(title.length).trim() : text;
     b.title = title || undefined;
