@@ -38,6 +38,8 @@ export const metadata: Metadata = {
     })),
   },
   formatDetection: { telephone: false },
+  // Next 15 solo pone "mobile-web-app-capable"; algunas versiones de iOS todavía miran la etiqueta de Apple
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export const viewport: Viewport = {
