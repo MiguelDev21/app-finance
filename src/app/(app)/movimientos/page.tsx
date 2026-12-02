@@ -61,14 +61,14 @@ export default async function Movimientos({
       />
 
       <div className="mb-4 flex items-center justify-between rounded-2xl border border-border bg-surface p-2">
-        <Link href={qs({ mes: prev })} className="rounded-xl p-2 hover:bg-surface-2" aria-label={t.tx.prevMonth}>
+        <Link replace href={qs({ mes: prev })} className="rounded-xl p-2 hover:bg-surface-2" aria-label={t.tx.prevMonth}>
           <ChevronLeft className="size-5" />
         </Link>
         <span className="font-bold capitalize">{monthName(ref, lang)}</span>
         {isCurrent ? (
           <span className="size-9" />
         ) : (
-          <Link href={qs({ mes: next })} className="rounded-xl p-2 hover:bg-surface-2" aria-label={t.tx.nextMonth}>
+          <Link replace href={qs({ mes: next })} className="rounded-xl p-2 hover:bg-surface-2" aria-label={t.tx.nextMonth}>
             <ChevronRight className="size-5" />
           </Link>
         )}
@@ -86,6 +86,7 @@ export default async function Movimientos({
           return (
             <Link
               key={key}
+              replace
               href={qs({ tipo: key })}
               className={cn(
                 "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold",
@@ -97,6 +98,7 @@ export default async function Movimientos({
           );
         })}
         <Link
+          replace
           href={qs({ revisar: "1" })}
           className={cn(
             "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold",

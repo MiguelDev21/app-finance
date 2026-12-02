@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/data";
 import { int, money, str, type ActionState } from "@/lib/form";
 import { formatCOP } from "@/lib/money";
 import { parseMessage } from "@/lib/parsers";
-import { decryptToken, generateToken } from "@/lib/tokens";
+import { decryptToken, encryptToken, generateToken, hashToken } from "@/lib/tokens";
 import type { ParseRule, TxType } from "@/lib/types";
 import { getT } from "@/i18n/server";
 
@@ -45,6 +45,29 @@ export async function getMyCode(): Promise<MyCode> {
     if (token) return { token, legacy: false };
   }
   return { token: null, legacy: rows.length > 0 };
+}
+
+/**
+ * "Ya tengo mi código": pegas el código que ya usas en tus atajos (lo ves en la app Atajos,
+ * campo token). Si coincide con tu código activo, se guarda cifrado para poder copiarlo
+ * aquí de ahora en adelante. No cambia nada en tus atajos.
+ */
+export async function adoptMyCode(raw: string): Promise<MyCode> {
+  const { supabase } = await requireUser();
+  const { t } = await getT();
+  const token = raw.trim().replace(/^bearer\s+/i, "");
+  if (!/^pila_[A-Za-z0-9_-]{10,}$/.test(token)) return { token: null, legacy: true, error: t.shortcuts.code.adoptInvalid };
+  const { data } = await supabase
+    .from("api_tokens")
+    .select("id")
+    .eq("token_hash", hashToken(token))
+    .is("revoked_at", null)
+    .limit(1);
+  if (!data?.length) return { token: null, legacy: true, error: t.shortcuts.code.adoptNoMatch };
+  const { error } = await supabase.from("api_tokens").update({ token_enc: encryptToken(token) }).eq("id", data[0].id);
+  if (error) return { token: null, legacy: true, error: t.shortcuts.code.adoptMigration };
+  revalidatePath("/ajustes", "layout");
+  return { token, legacy: false };
 }
 
 /** Devuelve tu código si ya existe; si no, crea uno. Nunca crea duplicados. */

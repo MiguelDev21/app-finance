@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, CreditCard, Home, Inbox, PieChart, Plus, Settings, TrendingUp, Wallet } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/cn";
+import { MAIN_TABS, SectionLink, TabLink } from "@/components/shell/nav-stack";
 
 const NAV = [
   { href: "/inicio", key: "home", Icon: Home },
@@ -35,18 +35,20 @@ export function Sidebar({ name, pending = 0 }: { name: string; pending?: number 
   const { t } = useT();
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-surface px-4 py-6 lg:flex">
-      <Link href="/inicio" className="px-2">
+      <TabLink href="/inicio" className="px-2">
         <Logo />
-      </Link>
-      <Link
+      </TabLink>
+      <SectionLink
         href="/movimientos/nuevo"
         className="mt-8 flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand font-semibold text-brand-ink hover:brightness-95"
       >
         <Plus className="size-5" /> {t.nav.register}
-      </Link>
+      </SectionLink>
       <nav className="mt-6 flex flex-1 flex-col gap-1">
-        {NAV.map(({ href, key, Icon }) => (
-          <Link
+        {NAV.map(({ href, key, Icon }) => {
+          const L = MAIN_TABS.includes(href) ? TabLink : SectionLink;
+          return (
+          <L
             key={href}
             href={href}
             className={cn(
@@ -55,9 +57,10 @@ export function Sidebar({ name, pending = 0 }: { name: string; pending?: number 
             )}
           >
             <Icon className="size-5" /> {t.nav[key]}
-          </Link>
-        ))}
-        <Link
+          </L>
+          );
+        })}
+        <SectionLink
           href="/pendientes"
           className={cn(
             "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
@@ -66,7 +69,7 @@ export function Sidebar({ name, pending = 0 }: { name: string; pending?: number 
         >
           <Inbox className="size-5" /> {t.inbox.nav}
           <CountBadge n={pending} />
-        </Link>
+        </SectionLink>
       </nav>
       <p className="truncate px-3 text-xs text-muted">{name}</p>
     </aside>
@@ -127,26 +130,35 @@ export function BottomNav() {
         {items.map((item, i) =>
           item === null ? (
             <li key="add" className="flex justify-center">
-              <Link
+              <SectionLink
                 href="/movimientos/nuevo"
                 aria-label={t.nav.registerAria}
                 className="-mt-7 mb-1 flex size-14 items-center justify-center rounded-full bg-brand text-brand-ink shadow-lg shadow-brand/30 ring-4 ring-bg active:scale-95"
               >
                 <Plus className="size-7" strokeWidth={2.5} />
-              </Link>
+              </SectionLink>
             </li>
           ) : (
             <li key={item.href}>
-              <Link
+              <TabLink
                 href={item.href}
+                aria-current={isActive(path, item.href) ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center gap-1 pb-2 text-[11px] font-semibold transition active:scale-90",
-                  isActive(path, item.href) ? "text-text" : "text-muted",
+                  "flex flex-col items-center gap-1 pb-2 text-[11px] transition active:scale-90",
+                  isActive(path, item.href) ? "font-extrabold text-text" : "font-semibold text-muted",
                 )}
               >
-                <item.Icon className="size-6" strokeWidth={isActive(path, item.href) ? 2.4 : 1.8} />
+                {/* La pestaña activa lleva una cápsula de color: se ve de un vistazo */}
+                <span
+                  className={cn(
+                    "flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200",
+                    isActive(path, item.href) ? "bg-brand text-brand-ink" : "",
+                  )}
+                >
+                  <item.Icon className="size-[22px]" strokeWidth={isActive(path, item.href) ? 2.5 : 1.8} />
+                </span>
                 {t.nav[item.key]}
-              </Link>
+              </TabLink>
             </li>
           ),
         )}
@@ -158,27 +170,33 @@ export function BottomNav() {
 /** Encabezado móvil con logo. */
 export function MobileTop({ pending = 0 }: { pending?: number }) {
   const { t } = useT();
+  const path = usePathname();
+  const top = (href: string) =>
+    cn(
+      "relative rounded-full p-2 transition active:scale-90",
+      isActive(path, href) ? "bg-brand text-brand-ink" : "text-muted hover:text-text",
+    );
   return (
     <header className="pt-safe sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-xl lg:hidden">
       <div className="flex h-14 items-center justify-between px-4">
-        <Link href="/inicio">
+        <TabLink href="/inicio">
           <Logo className="scale-90 origin-left" />
-        </Link>
+        </TabLink>
         <div className="flex items-center gap-1">
-          <Link href="/pendientes" className="relative rounded-full p-2 text-muted hover:text-text" aria-label={t.inbox.nav}>
+          <SectionLink href="/pendientes" className={top("/pendientes")} aria-label={t.inbox.nav}>
             <Inbox className="size-5" />
             {pending > 0 && (
               <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-debt px-1 text-[10px] font-bold leading-5 text-white">
                 {pending > 99 ? "99+" : pending}
               </span>
             )}
-          </Link>
-          <Link href="/cuentas" className="rounded-full p-2 text-muted hover:text-text active:scale-90" aria-label={t.nav.accounts}>
+          </SectionLink>
+          <SectionLink href="/cuentas" className={top("/cuentas")} aria-label={t.nav.accounts}>
             <Wallet className="size-5" />
-          </Link>
-          <Link href="/ajustes" className="rounded-full p-2 text-muted hover:text-text active:scale-90" aria-label={t.nav.settings}>
+          </SectionLink>
+          <SectionLink href="/ajustes" className={top("/ajustes")} aria-label={t.nav.settings}>
             <Settings className="size-5" />
-          </Link>
+          </SectionLink>
         </div>
       </div>
     </header>

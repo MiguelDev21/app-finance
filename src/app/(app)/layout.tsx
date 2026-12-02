@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { BottomNav, MobileTop, Sidebar } from "@/components/shell/nav";
+import { NavStackTracker } from "@/components/shell/nav-stack";
 import { getUser } from "@/lib/supabase/server";
 import { pendingCount } from "@/lib/data";
 
@@ -19,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh">
       <Suspense fallback={null}>
         <NavProgress />
+        <NavStackTracker />
       </Suspense>
       <Sidebar name={profile.full_name ?? user.email ?? ""} pending={pending} />
       <div className="min-w-0 flex-1">

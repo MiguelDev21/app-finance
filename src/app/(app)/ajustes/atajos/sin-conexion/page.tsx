@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/shell/nav-stack";
 import { ChevronLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
@@ -16,9 +16,9 @@ export default async function Guide() {
   const item = t.shortcuts.hub.items.offline;
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <Link href="/ajustes/atajos" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-text">
+      <BackLink href="/ajustes/atajos" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-text">
         <ChevronLeft className="size-4" /> {t.shortcuts.hub.back}
-      </Link>
+      </BackLink>
       <PageHeader title={item.title} subtitle={item.desc} />
       <ShortcutGuide kind="offline" endpoint={`${site}/api/v1/ingest`} />
     </div>

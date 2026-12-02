@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Check, Copy, Eye, EyeOff, KeyRound, RefreshCw } from "lucide-react";
-import { ensureMyCode, getMyCode, rotateMyCode, type MyCode } from "@/app/actions/settings";
+import { ensureMyCode, getMyCode, rotateMyCode, type MyCode, adoptMyCode } from "@/app/actions/settings";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 import { Rich } from "@/i18n/rich";
@@ -82,7 +82,36 @@ export function MyCodeCard({ onCode, compact = false }: { onCode?: (token: strin
           </div>
         </>
       ) : code.legacy ? (
-        <p className="rounded-2xl bg-debt/12 px-3.5 py-3 text-sm leading-relaxed">{c.legacy}</p>
+        <div className="space-y-3 rounded-2xl bg-debt/12 p-3.5">
+          <p className="text-sm leading-relaxed">
+            <Rich text={c.legacy} />
+          </p>
+          <form
+            className="flex min-w-0 gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const value = new FormData(e.currentTarget).get("code")?.toString() ?? "";
+              start(async () => {
+                const r = await adoptMyCode(value);
+                setCode(r);
+                if (r.token) setNotice(c.adopted);
+              });
+            }}
+          >
+            <input
+              name="code"
+              required
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              placeholder="pila_…"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 font-mono text-[13px] outline-none focus:border-text"
+            />
+            <Button type="submit" variant="brand" disabled={pending}>
+              {pending ? t.common.saving : c.adoptBtn}
+            </Button>
+          </form>
+        </div>
       ) : (
         <>
           <p className="text-sm text-muted">{c.none}</p>

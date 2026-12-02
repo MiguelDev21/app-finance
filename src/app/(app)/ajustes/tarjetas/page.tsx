@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/shell/nav-stack";
 import { ChevronLeft, CreditCard, Info, Smartphone, Wallet } from "lucide-react";
 import { Rich } from "@/i18n/rich";
 import { unlinkWalletCard } from "@/app/actions/accounts";
@@ -25,9 +26,9 @@ export default async function TarjetasWallet() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <Link href="/ajustes" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-text">
+      <BackLink href="/ajustes" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-text">
         <ChevronLeft className="size-4" /> {t.settings.title}
-      </Link>
+      </BackLink>
       <PageHeader title={w.title} subtitle={w.subtitle} />
 
       <div className="flex gap-2.5 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">
