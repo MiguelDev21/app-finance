@@ -115,7 +115,14 @@ export async function POST(req: Request) {
   const result = await ingest(db, tok.user_id, body);
   await db.from("api_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", tok.id);
   return NextResponse.json(
-    { ok: result.ok, message: result.message, id: result.id, duplicate: result.duplicate ?? false, queued: result.queued ?? false },
+    {
+      ok: result.ok,
+      message: result.message,
+      id: result.id,
+      duplicate: result.duplicate ?? false,
+      queued: result.queued ?? false,
+      ignored: result.ignored ?? false,
+    },
     { status: result.status },
   );
 }

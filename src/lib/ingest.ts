@@ -5,7 +5,7 @@ import { ensureCashAccount } from "@/lib/cash";
 import { guessCategory } from "@/lib/categorize";
 import { numAccount } from "@/lib/data";
 import { formatCOP, parseAmount } from "@/lib/money";
-import { parseMessage } from "@/lib/parsers";
+import { parseMessage, looksLikeMovement } from "@/lib/parsers";
 import { parseSpoken } from "@/lib/spoken";
 import { catName, getDict, isLang } from "@/i18n";
 import { monthRange } from "@/lib/dates";
@@ -35,6 +35,7 @@ export interface IngestResult {
   id?: string;
   duplicate?: boolean;
   queued?: boolean; // quedó en la bandeja de Pendientes
+  ignored?: boolean; // publicidad o aviso que no es un movimiento: no se guarda nada
 }
 
 const DEDUPE_MINUTES = 20;
@@ -181,6 +182,11 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     // Corrido a mano (sin mensaje): no se crea un pendiente vacío
     if (!raw.trim()) return { ok: false, status: 400, message: t.ingest.emptyText };
     const parsed = parseMessage(`${p.sender ?? ""} ${raw}`, (ruleRows ?? []) as ParseRule[]);
+    // Publicidad, códigos de seguridad, avisos generales: se ignoran en silencio
+    // (message vacío → el atajo no muestra nada). Las reglas propias siempre cuentan.
+    if (!parsed?.ruleId && !looksLikeMovement(raw)) {
+      return { ok: true, status: 200, message: "", ignored: true };
+    }
     if (!parsed) {
       return (await toInbox({ reason: "unreadable", source, raw })) ?? { ok: false, status: 422, message: t.ingest.noAmount };
     }

@@ -45,6 +45,26 @@ const INCOME_WORDS =
 const EXPENSE_WORDS =
   /(compra|compraste|pagaste|pago|pag[oó]|transferiste|transferencia|enviaste|env[ií]o|retiro|retiraste|d[eé]bito|cargo|avance)/i;
 
+// ───── ¿Es un movimiento de verdad o publicidad? ─────
+// Los bancos también mandan anuncios ("¡Tienes un crédito preaprobado de $5.000.000!").
+// Un movimiento usa verbos de algo que YA pasó; la publicidad invita a hacer algo.
+const MOVE_WORDS =
+  /(compraste|pagaste|transferiste|enviaste|retiraste|recibiste|te (envi|lleg|consign|pag|abon|transfir)|compra (por|de|aprobada|en|con)|pago (exitoso|realizado|aprobado|recibido|de|por|a )|transferencia (exitosa|realizada|recibida|de|a |por)|retiro (de|en|por)|abono|consignaci[oó]n|d[eé]bito (de|por)|cargo (de|por)|avance (de|por|en)|recarga (de|por|exitosa)|movimiento)/i;
+const STRONG_PAST =
+  /(compraste|pagaste|transferiste|enviaste|retiraste|recibiste|te (envi|lleg|consign|pag|abon|transfir)|compra (por|aprobada|en|con)|pago (exitoso|realizado|aprobado|recibido)|transferencia (exitosa|realizada|recibida)|retiro (de|en|por))/i;
+const PROMO_WORDS =
+  /(promo|oferta|descuento|\bgana|sorteo|particip|aprovecha|descubre|conoce|invita|refer|pre-?aprobad|solic[ií]ta|disponible para ti|cupo|beneficio|cashback|regal|black friday|actualiza|encuesta|califica|nuevo|nueva|ahorra|inv[ií]erte|tasa|hasta \$)/i;
+
+/** true si el texto parece un movimiento real (no publicidad, códigos ni avisos generales). */
+export function looksLikeMovement(text: string) {
+  const clean = text.replace(/\s+/g, " ");
+  if (!/\d/.test(clean)) return false; // sin números no hay monto
+  if (!MOVE_WORDS.test(clean)) return false;
+  // Si trae palabras de publicidad, solo cuenta si además dice claramente que ya pasó
+  if (PROMO_WORDS.test(clean) && !STRONG_PAST.test(clean)) return false;
+  return true;
+}
+
 // $ 12.500 | $12,500.00 | COP 12.500 | 12.500 pesos
 const AMOUNT_RE = /(?:\$|cop|col\$)\s*([\d.,]+)|([\d.,]{3,})\s*(?:pesos|cop)\b/i;
 // "a la cuenta *3232365263", "a la cta 1234", "al Nequi 3001234567", "a la llave 300…"
