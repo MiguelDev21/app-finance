@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { useT } from "@/i18n/client";
 import { Rich } from "@/i18n/rich";
 import { cn } from "@/lib/cn";
-import { widgetScript } from "@/lib/widget-script";
+import { WIDGET_DESIGNS, widgetScript } from "@/lib/widget-script";
 
 function Step({ n, done, children }: { n: number; done?: boolean; children: React.ReactNode }) {
   return (
@@ -172,6 +172,12 @@ export function WidgetSetup({ site }: { site: string }) {
               <Rich text={w.s6} />
             </p>
           </Step>
+          <Step n={7}>
+            <p>
+              <Rich text={w.s7} />
+            </p>
+            <DesignPicker />
+          </Step>
         </ol>
       </Card>
 
@@ -179,6 +185,65 @@ export function WidgetSetup({ site }: { site: string }) {
         <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-text" />
         <p>{w.tip}</p>
       </div>
+    </div>
+  );
+}
+
+/** Lista de diseños: toca uno para copiar su nombre y pegarlo en "Parameter". */
+function DesignPicker() {
+  const { t } = useT();
+  const w = t.widget;
+  const [copied, setCopied] = useState<string | null>(null);
+  const [theme, setTheme] = useState<"" | "claro" | "auto">("");
+  const copy = async (name: string) => {
+    const value = theme ? `${name} ${theme}` : name;
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      /* sin portapapeles: el nombre se ve en pantalla igual */
+    }
+    setCopied(value);
+    setTimeout(() => setCopied(null), 1800);
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {(["", "claro", "auto"] as const).map((th) => (
+          <button
+            key={th || "oscuro"}
+            type="button"
+            aria-pressed={theme === th}
+            onClick={() => setTheme(th)}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold transition active:scale-95 ${
+              theme === th ? "border-text bg-text text-bg" : "border-border text-muted"
+            }`}
+          >
+            {w.themes[th || "oscuro"]}
+          </button>
+        ))}
+      </div>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {WIDGET_DESIGNS.map((name) => {
+          const value = theme ? `${name} ${theme}` : name;
+          return (
+            <li key={name}>
+              <button
+                type="button"
+                onClick={() => copy(name)}
+                className="flex w-full items-start gap-3 rounded-2xl border border-border bg-surface p-3 text-left transition hover:bg-surface-2 active:scale-[0.98]"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-mono text-sm font-bold">{value}</span>
+                  <span className="block text-xs text-muted">{w.designs[name]}</span>
+                </span>
+                <span className="shrink-0 text-xs font-semibold text-brand-text">
+                  {copied === value ? t.common.copied : t.common.copy}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
