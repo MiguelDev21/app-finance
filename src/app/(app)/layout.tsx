@@ -4,6 +4,7 @@ import { NavProgress } from "@/components/shell/nav-progress";
 import { BottomNav, MobileTop, Sidebar } from "@/components/shell/nav";
 import { NavStackTracker } from "@/components/shell/nav-stack";
 import { LiveRefresh } from "@/components/shell/live-refresh";
+import { PushKeeper } from "@/components/shell/push-keeper";
 import { getUser } from "@/lib/supabase/server";
 import { pendingCount } from "@/lib/data";
 
@@ -30,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <BottomNav />
       <LiveRefresh userId={user.id} />
+      <PushKeeper publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
     </div>
   );
 }

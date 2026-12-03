@@ -759,6 +759,8 @@ export const en: Dict = {
     },
   },
   push: {
+    lost: "Pila notifications were turned off on this iPhone.",
+    reactivate: "Turn on",
     title: "Notifications",
     sub: "Alerts on your iPhone even when Pila is closed",
     enable: "Turn on notifications",

@@ -763,6 +763,8 @@ export const es = {
     },
   },
   push: {
+    lost: "Los avisos de Pila se desactivaron en este iPhone.",
+    reactivate: "Reactivar",
     title: "Notificaciones",
     sub: "Avisos en tu iPhone aunque Pila esté cerrada",
     enable: "Activar notificaciones",

@@ -6,6 +6,7 @@ import { removeSubscription, saveNotifyPrefs, saveSubscription, sendTestPush } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { useT } from "@/i18n/client";
+import { PUSH_OFF_KEY } from "@/components/shell/push-keeper";
 import { Rich } from "@/i18n/rich";
 
 type Status = "loading" | "unsupported" | "needInstall" | "denied" | "off" | "on";
@@ -35,6 +36,10 @@ export function PushSetup({ publicKey, serverReady }: { publicKey: string; serve
       if (Notification.permission === "denied") return setStatus("denied");
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = await reg?.pushManager.getSubscription();
+      if (sub) {
+        // Confirmarle a Pila esta suscripción (por si el servidor la había borrado)
+        saveSubscription(JSON.parse(JSON.stringify(sub)), navigator.userAgent).catch(() => {});
+      }
       setStatus(sub ? "on" : "off");
     })().catch(() => setStatus("unsupported"));
   }, []);
@@ -53,6 +58,9 @@ export function PushSetup({ publicKey, serverReady }: { publicKey: string; serve
         });
         const res = await saveSubscription(JSON.parse(JSON.stringify(sub)), navigator.userAgent);
         if (!res.ok) throw new Error(res.error ?? "save");
+        try {
+          localStorage.removeItem(PUSH_OFF_KEY);
+        } catch {}
         setStatus("on");
       } catch (e) {
         console.error(e);
@@ -68,6 +76,10 @@ export function PushSetup({ publicKey, serverReady }: { publicKey: string; serve
         await removeSubscription(sub.endpoint);
         await sub.unsubscribe();
       }
+      // Las apagaste tú: que Pila no las vuelva a prender sola
+      try {
+        localStorage.setItem(PUSH_OFF_KEY, "1");
+      } catch {}
       setStatus("off");
     });
 
