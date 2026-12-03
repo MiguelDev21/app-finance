@@ -46,6 +46,7 @@ export default async function Atajos() {
     ["wallet", process.env.NEXT_PUBLIC_SHORTCUT_WALLET_URL],
     ["siri", process.env.NEXT_PUBLIC_SHORTCUT_SIRI_URL],
     ["sms", process.env.NEXT_PUBLIC_SHORTCUT_SMS_URL],
+    ["notif", process.env.NEXT_PUBLIC_SHORTCUT_NOTIF_URL],
     ["flush", process.env.NEXT_PUBLIC_SHORTCUT_FLUSH_URL],
   ];
   const ready = pairs.filter((p): p is [ReadyKey, string] => !!p[1]);

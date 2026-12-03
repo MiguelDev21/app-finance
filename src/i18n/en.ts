@@ -445,13 +445,14 @@ export const en: Dict = {
   shortcuts: {
     title: "iPhone Shortcuts",
     readyTitle: "Ready-made shortcuts",
-    readySub: "Install them with one tap. When installing, your iPhone will ask for your connection code (create it in step 1).",
+    readySub: "1) Copy your code above. 2) Tap Install and paste it when your iPhone asks.",
     readyAutomationNote:
-      "The Apple Pay and SMS ones also need their automation (Apple doesn't allow sharing automations): create the automation from step 2 and, instead of “New Blank Automation”, pick the installed shortcut from the list.",
+      "Apple Pay, SMS and Alerts also need **their automation** (Apple doesn't allow sharing them, it takes 30 seconds): Shortcuts → [[Automation]] → [[+]] → pick the trigger (Wallet Transaction, Message or Notification) → [[Run Immediately]] → add the [[Run Shortcut]] action → pick the Pila shortcut you installed → tap the arrow and set [[Input]] to [[Shortcut Input]]. “Gasto en Pila” (Siri) needs no automation.",
     install: "Install",
     ready: {
       wallet: { name: "Pila · Apple Pay", desc: "Logs every Apple Pay payment (with offline queue)." },
       siri: { name: "Expense in Pila", desc: "“Hey Siri, expense in Pila” and say the expense." },
+      notif: { name: "Pila · Bank alert", desc: "Reads alerts from your bank apps (Nu, Nequi, Bancolombia…)." },
       sms: { name: "Pila · Bank SMS", desc: "Reads your bank's messages." },
       flush: { name: "Send pending to Pila", desc: "Sends what was saved without internet." },
     },

@@ -448,14 +448,15 @@ export const es = {
   shortcuts: {
     title: "Atajos del iPhone",
     readyTitle: "Atajos listos para instalar",
-    readySub: "Instálalos con un toque. Al instalarlos, el iPhone te pide tu código de conexión (créalo en el paso 1).",
+    readySub: "1) Copia tu código de arriba. 2) Toca Instalar y pégalo cuando el iPhone te lo pida.",
     readyAutomationNote:
-      "Los de Apple Pay y SMS necesitan además su automatización (Apple no permite compartirlas): crea la automatización del paso 2 y, en vez de “Nueva automatización en blanco”, elige el atajo instalado de la lista.",
+      "Apple Pay, SMS y Avisos necesitan además **su automatización** (Apple no deja compartirlas, son 30 segundos): Atajos → [[Automatización]] → [[+]] → elige el disparador (Transacción de Wallet, Mensaje o Notificación) → [[Ejecutar inmediatamente]] → agrega la acción [[Ejecutar atajo]] → elige el atajo de Pila que instalaste → toca la flechita y en [[Entrada]] elige la [[Entrada del atajo]]. “Gasto en Pila” (Siri) no necesita automatización.",
     install: "Instalar",
     ready: {
       wallet: { name: "Pila · Apple Pay", desc: "Registra cada pago con Apple Pay (con cola sin conexión)." },
       siri: { name: "Gasto en Pila", desc: "“Oye Siri, gasto en Pila” y dices el gasto." },
       sms: { name: "Pila · SMS del banco", desc: "Lee los mensajes de tu banco." },
+      notif: { name: "Pila · Aviso del banco", desc: "Lee los avisos de las apps de tus bancos (Nu, Nequi, Bancolombia…)." },
       flush: { name: "Enviar pendientes a Pila", desc: "Manda lo que quedó guardado sin internet." },
     },
     heading: "Conecta tu iPhone",
