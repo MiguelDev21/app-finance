@@ -18,6 +18,14 @@ export function monthRange(date = new Date()) {
   return { start, end, daysInMonth: new Date(Date.UTC(year, month, 0)).getUTCDate(), today: bogotaYearMonth(date).day };
 }
 
+/**
+ * Una fecha de calendario (sin hora) a mediodía de Colombia (17:00 UTC).
+ * Así se ve el mismo día corra donde corra el servidor: antes se creaba a medianoche UTC,
+ * que en Colombia todavía es el día anterior (por eso un pago del 20 salía "19").
+ */
+export const calDate = (year: number, month0: number, day: number) => new Date(Date.UTC(year, month0, day, 17));
+const daysIn = (year: number, month0: number) => new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
+
 type L = "es" | "en";
 const loc = (lang: L = "es") => (lang === "en" ? "en-US" : "es-CO");
 
@@ -41,28 +49,36 @@ export const formatLongDay = (iso: string | Date, lang?: L) =>
 
 /** Próxima fecha (hoy incluido) para un día del mes; ajusta meses cortos. */
 export function nextDateForDay(day: number, from = new Date()) {
-  const y = from.getFullYear();
-  const m = from.getMonth();
-  const clamp = (yy: number, mm: number) => Math.min(day, new Date(yy, mm + 1, 0).getDate());
-  const candidate = new Date(y, m, clamp(y, m));
-  const today = new Date(y, m, from.getDate());
-  if (candidate >= today) return candidate;
-  return new Date(y, m + 1, clamp(y, m + 1));
+  const { year: y, month, day: today } = bogotaYearMonth(from);
+  const m = month - 1;
+  const here = Math.min(day, daysIn(y, m));
+  if (here >= today) return calDate(y, m, here);
+  const ny = m === 11 ? y + 1 : y;
+  const nm = (m + 1) % 12;
+  return calDate(ny, nm, Math.min(day, daysIn(ny, nm)));
 }
 
+/** Días entre dos fechas contando días de calendario en Colombia (negativo = ya pasó). */
 export function daysUntil(d: Date, from = new Date()) {
-  const a = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
-  const b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  return Math.round((b - a) / 86_400_000);
+  const a = bogotaYearMonth(from);
+  const b = bogotaYearMonth(d);
+  return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000);
 }
+
+/** Día del mes en Colombia (para la etiqueta "20 / DIC"). */
+export const dayOfMonth = (d: Date) => bogotaYearMonth(d).day;
+
+/** Mes corto sin punto ni "de": "DIC", "DEC". */
+export const monthShort = (d: Date | string, lang?: L) =>
+  new Intl.DateTimeFormat(loc(lang), { month: "short", timeZone: TZ }).format(new Date(d)).replace(".", "");
 
 /** Fecha de la próxima cuota de un plan según su primera fecha y cuotas pagadas. */
 export function nextInstallmentDate(firstDue: string, paid: number) {
-  const f = new Date(`${firstDue}T12:00:00`);
-  const target = new Date(f.getFullYear(), f.getMonth() + paid, 1);
-  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  target.setDate(Math.min(f.getDate(), lastDay));
-  return target;
+  const [y, m, d] = firstDue.slice(0, 10).split("-").map(Number);
+  const i = y * 12 + (m - 1) + paid;
+  const ty = Math.floor(i / 12);
+  const tm = i % 12;
+  return calDate(ty, tm, Math.min(d, daysIn(ty, tm)));
 }
 
 export function toDateInput(d = new Date()) {
@@ -79,14 +95,13 @@ export function periodKey(date = new Date()) {
 /** Fecha de vencimiento de un día del mes dentro del mes actual (ajusta meses cortos). */
 export function dueDateThisMonth(day: number, from = new Date()) {
   const { year, month } = bogotaYearMonth(from);
-  const last = new Date(year, month, 0).getDate();
-  return new Date(year, month - 1, Math.min(day, last));
+  return calDate(year, month - 1, Math.min(day, daysIn(year, month - 1)));
 }
 
-/** Hoy en hora de Colombia, a medianoche local del servidor (para comparar fechas). */
+/** Hoy en hora de Colombia (como fecha de calendario). */
 export function bogotaToday() {
   const { year, month, day } = bogotaYearMonth();
-  return new Date(year, month - 1, day);
+  return calDate(year, month - 1, day);
 }
 
 // ───────────── Pagos fijos con frecuencia ─────────────
@@ -105,8 +120,7 @@ export const parsePeriod = (p?: string | null) => {
 /** Fecha de un día dentro de un mes (índice), ajustando meses cortos. */
 export function dateInMonth(i: number, day: number) {
   const { year, month } = fromMonthIndex(i);
-  const last = new Date(year, month, 0).getDate();
-  return new Date(year, month - 1, Math.min(day, last));
+  return calDate(year, month - 1, Math.min(day, daysIn(year, month - 1)));
 }
 /** Periodo desde el que se cargan pagos de pagos fijos (cubre los anuales). */
 export function billPeriodsSince(date = new Date()) {

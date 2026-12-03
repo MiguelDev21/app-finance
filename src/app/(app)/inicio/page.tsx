@@ -5,8 +5,10 @@ import { CategoryIcon, InstitutionBadge } from "@/components/icon";
 import { TxRow } from "@/components/tx-row";
 import { Badge, Card, CardHeader, EmptyState, Progress } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
-import { loadBills, loadBudgets, loadCore, loadMonth, loadPlans, pendingCount } from "@/lib/data";
-import { formatDay, monthName, monthRange, periodKey } from "@/lib/dates";
+import { loadBills, loadBudgets, loadCore, loadMonth, loadPlans, pendingCount, requireUser } from "@/lib/data";
+import { applyCardCharges } from "@/lib/card-charges";
+import { createAdminClient } from "@/lib/supabase/server";
+import { formatDay, monthName, monthRange, periodKey, dayOfMonth, monthShort } from "@/lib/dates";
 import { billStatuses, byCategory, dailySeries, freeToSpend, monthFlow, totals, upcomingPayments } from "@/lib/finance";
 import { formatCOP, percent } from "@/lib/money";
 import { isDebt } from "@/lib/types";
@@ -21,6 +23,14 @@ export async function generateMetadata() {
 
 export default async function Inicio() {
   const period = periodKey();
+  // Cargos del mes de las tarjetas (cuota de manejo / intereses), por si el cron diario no ha corrido.
+  // Si ya se cobraron, no hace nada. Nunca bloquea el inicio.
+  try {
+    const { user } = await requireUser();
+    await applyCardCharges(createAdminClient(), user.id);
+  } catch {
+    /* sin migración 0011 o sin service role: se ignora */
+  }
   const [{ supabase, profile, accounts, categories, institutions, myInstitutions }, txs, plans, budgets, { t, lang }, billData] =
     await Promise.all([loadCore(), loadMonth(), loadPlans(), loadBudgets(), getT(), loadBills(period)]);
   const bills = billStatuses(billData.bills, billData.payments, period);
@@ -168,8 +178,8 @@ export default async function Inicio() {
               {upcoming.slice(0, 5).map((u) => (
                 <li key={u.id} className="flex items-center gap-3">
                   <div className="flex size-11 shrink-0 flex-col items-center justify-center rounded-2xl bg-surface-2 leading-none">
-                    <span className="text-[10px] uppercase text-muted">{formatDay(u.date, lang).replace(/[\d\s.]/g, "")}</span>
-                    <span className="text-base font-extrabold">{u.date.getDate()}</span>
+                    <span className="text-[10px] font-semibold uppercase text-muted">{monthShort(u.date, lang)}</span>
+                    <span className="text-base font-extrabold">{dayOfMonth(u.date)}</span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{u.label}</p>

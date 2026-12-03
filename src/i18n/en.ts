@@ -112,6 +112,7 @@ export const en: Dict = {
     notification: "Notification (shortcut)",
     siri: "Siri",
     import: "Imported",
+    auto: "Automatic (Pila)",
   },
   home: {
     hello: (name?: string) => `Hi${name ? `, ${name}` : ""} 👋`,
@@ -227,6 +228,10 @@ export const en: Dict = {
       limit: "Credit limit",
       statementDay: "Statement day",
       dueDay: "Payment due day",
+      handlingFee: "Monthly card fee",
+      handlingFeeHint: "Added to what you owe on every statement date. Leave empty if your card has no fee.",
+      autoInterest: "Add interest every month",
+      autoInterestHint: "On every statement date, Pila adds to the debt: what you owe × the monthly rate. Turn it on if you usually don't pay the full balance.",
       last4: "Last 4 digits",
       rate: "Interest rate (% monthly)",
       rateHint: "Effective monthly rate. Optional.",
@@ -239,6 +244,7 @@ export const en: Dict = {
       submitNew: "Add",
     },
     errors: {
+      cardMigration: "Run migration 0011 in Supabase for the card fee and interest.",
       type: "Invalid account type",
       name: "Give it a name",
       last4: "Last 4 digits must be 4 numbers",
@@ -268,6 +274,7 @@ export const en: Dict = {
     setup: "Set up Apple Pay shortcut",
   },
   debts: {
+    fee: (a: string) => `Fee ${a}/mo`,
     title: "Debts",
     subtitle: "Cards, installment purchases and loans",
     total: "Total you owe",

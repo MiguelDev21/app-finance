@@ -78,6 +78,7 @@ export function numAccount(a: Record<string, unknown>): Account {
     credit_limit: a.credit_limit === null ? null : Number(a.credit_limit),
     interest_rate: a.interest_rate === null || a.interest_rate === undefined ? null : Number(a.interest_rate),
     invested_base: Number(a.invested_base ?? 0),
+    handling_fee: Number(a.handling_fee ?? 0),
   };
 }
 

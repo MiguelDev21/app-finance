@@ -1,5 +1,5 @@
 // Cálculos del panel. Funciones puras, fáciles de probar.
-import { bogotaYearMonth, dateInMonth, daysUntil, monthIndex, nextDateForDay, nextInstallmentDate, parsePeriod, periodOfIndex } from "@/lib/dates";
+import { bogotaYearMonth, calDate, dateInMonth, daysUntil, monthIndex, nextDateForDay, nextInstallmentDate, parsePeriod, periodOfIndex } from "@/lib/dates";
 import { FREQ_MONTHS, isDebt, type Account, type BillPayment, type Category, type InstallmentPlan, type RecurringBill, type Transaction } from "@/lib/types";
 
 export function totals(accounts: Account[]) {
@@ -93,7 +93,7 @@ export interface BillStatus extends RecurringBill {
  */
 export function billCycle(b: RecurringBill, payments: BillPayment[], now = new Date()) {
   const { year, month, day } = bogotaYearMonth(now);
-  const today = new Date(year, month - 1, day);
+  const today = calDate(year, month - 1, day);
   const cur = monthIndex(year, month);
   const paidFor = (period: string) => payments.find((p) => p.bill_id === b.id && p.period === period) ?? null;
   const freq = b.frequency ?? "monthly";

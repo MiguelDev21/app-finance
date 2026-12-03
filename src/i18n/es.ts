@@ -112,6 +112,7 @@ export const es = {
     notification: "Notificación (atajo)",
     siri: "Siri",
     import: "Importado",
+    auto: "Automático (Pila)",
   },
   home: {
     hello: (name?: string) => `Hola${name ? `, ${name}` : ""} 👋`,
@@ -228,6 +229,10 @@ export const es = {
       limit: "Cupo total",
       statementDay: "Día de corte",
       dueDay: "Día límite de pago",
+      handlingFee: "Cuota de manejo (mensual)",
+      handlingFeeHint: "Se suma sola a lo que debes en cada fecha de corte. Déjala vacía si tu tarjeta no cobra.",
+      autoInterest: "Sumar intereses cada mes",
+      autoInterestHint: "En cada fecha de corte, Pila suma a la deuda: lo que debes × la tasa % E.M. Actívalo si normalmente no pagas el total de la tarjeta.",
       last4: "Últimos 4 dígitos",
       rate: "Tasa de interés (% E.M.)",
       rateHint: "Efectiva mensual. Opcional.",
@@ -240,6 +245,7 @@ export const es = {
       submitNew: "Agregar",
     },
     errors: {
+      cardMigration: "Falta correr la migración 0011 en Supabase para la cuota de manejo e intereses.",
       type: "Tipo de cuenta inválido",
       name: "Ponle un nombre",
       last4: "Los últimos 4 dígitos deben ser 4 números",
@@ -271,6 +277,7 @@ export const es = {
     setup: "Configurar atajo de Apple Pay",
   },
   debts: {
+    fee: (a: string) => `Manejo ${a}/mes`,
     title: "Deudas",
     subtitle: "Tarjetas, compras a cuotas y créditos",
     total: "Debes en total",

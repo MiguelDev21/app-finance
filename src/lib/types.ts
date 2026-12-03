@@ -25,7 +25,7 @@ export const FREQ_MONTHS: Record<Exclude<BillFrequency, "biweekly">, number> = {
 };
 
 export type TxType = "expense" | "income" | "transfer" | "debt_payment";
-export type TxSource = "manual" | "wallet" | "sms" | "notification" | "siri" | "import";
+export type TxSource = "manual" | "wallet" | "sms" | "notification" | "siri" | "import" | "auto";
 export type Priority = "principal" | "secundario" | "poco_uso";
 export type PlanKind = "bnpl" | "cash_loan" | "card_installments";
 
@@ -97,6 +97,9 @@ export interface Account {
   wallet_names: string[];
   color: string | null;
   is_archived: boolean;
+  /** Solo tarjetas de crédito (migración 0011) */
+  handling_fee?: number;
+  auto_interest?: boolean;
   /** Solo inversiones (migración 0007) */
   invest_kind?: InvestKind | null;
   maturity_date?: string | null;

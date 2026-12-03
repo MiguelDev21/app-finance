@@ -102,7 +102,8 @@ export default async function Deudas() {
                     {d.payOn(formatDay(due, lang), t.common.inDays(daysUntil(due)))}
                   </Badge>
                 )}
-                {a.interest_rate != null && <Badge>{a.interest_rate}% E.M.</Badge>}
+                {a.interest_rate != null && <Badge>{a.interest_rate}% E.M.{a.auto_interest ? " · auto" : ""}</Badge>}
+                {(a.handling_fee ?? 0) > 0 && <Badge>{d.fee(formatCOP(a.handling_fee ?? 0))}</Badge>}
               </div>
               <PlanList plans={active.filter((p) => p.account_id === a.id)} lang={lang} />
             </DebtCard>

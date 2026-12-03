@@ -187,12 +187,24 @@ export function AccountForm({
             <Field label={f.last4}>
               <Input name="last4" inputMode="numeric" maxLength={4} pattern="\d{4}" defaultValue={account?.last4 ?? ""} />
             </Field>
+            <Field label={f.handlingFee} hint={f.handlingFeeHint}>
+              <MoneyInput name="handling_fee" defaultValue={account?.handling_fee || undefined} />
+            </Field>
           </>
         )}
         {debt && (
           <Field label={f.rate} hint={f.rateHint}>
             <Input name="interest_rate" inputMode="decimal" defaultValue={account?.interest_rate ?? ""} placeholder="2.1" />
           </Field>
+        )}
+        {type === "credit_card" && (
+          <label className="flex items-start gap-3 rounded-2xl border border-border p-3 sm:col-span-2">
+            <input type="checkbox" name="auto_interest" defaultChecked={account?.auto_interest ?? false} className="mt-0.5 size-5 accent-[var(--brand)]" />
+            <span className="text-sm">
+              <span className="font-semibold">{f.autoInterest}</span>
+              <span className="block text-xs text-muted">{f.autoInterestHint}</span>
+            </span>
+          </label>
         )}
         {type === "loan" && (
           <Field label={f.loanDay}>

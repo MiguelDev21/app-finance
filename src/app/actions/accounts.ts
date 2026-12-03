@@ -28,8 +28,14 @@ function readAccount(fd: FormData, t: Dict) {
           maturity_date: maturity && /^\d{4}-\d{2}-\d{2}$/.test(maturity) ? maturity : null,
         }
       : {};
+  // Columnas de la migración 0011: solo en tarjetas de crédito
+  const card =
+    type === "credit_card"
+      ? { handling_fee: money(fd, "handling_fee") ?? 0, auto_interest: fd.get("auto_interest") === "on" }
+      : {};
   return {
     invest,
+    card,
     data: {
       type,
       name,
@@ -52,7 +58,7 @@ export async function createAccount(_: ActionState, fd: FormData): Promise<Actio
   const parsed = readAccount(fd, t);
   if ("error" in parsed) return { error: parsed.error };
   const data = { ...parsed.data, user_id: user.id };
-  const extra = data.type === "investment" ? { ...parsed.invest, invested_base: data.balance } : {};
+  const extra = data.type === "investment" ? { ...parsed.invest, invested_base: data.balance } : { ...parsed.card };
   if (!data.color && data.institution_id) {
     const { data: inst } = await supabase.from("institutions").select("color").eq("id", data.institution_id).single();
     data.color = inst?.color ?? null;
@@ -62,6 +68,7 @@ export async function createAccount(_: ActionState, fd: FormData): Promise<Actio
     if (data.type === "investment" && error && /investment|invest_kind|invested_base|maturity/.test(error.message)) {
       return { error: t.invest.errors.migration };
     }
+    if (error && /handling_fee|auto_interest/.test(error.message)) return { error: t.accounts.errors.cardMigration };
     return { error: error?.message ?? t.common.error };
   }
   await syncAccountWalletNames(supabase, user.id, created.id, data.wallet_names);
@@ -82,7 +89,11 @@ export async function updateAccount(_: ActionState, fd: FormData): Promise<Actio
   if (!id) return { error: t.accounts.errors.missing };
   if ("error" in parsed) return { error: parsed.error };
   // Cambiar el saldo aquí es un "ajuste": útil para cuadrar con la app del banco.
-  const { error } = await supabase.from("accounts").update({ ...parsed.data, ...parsed.invest }).eq("id", id);
+  let { error } = await supabase.from("accounts").update({ ...parsed.data, ...parsed.invest, ...parsed.card }).eq("id", id);
+  // Sin la migración 0011, se guarda lo demás igual
+  if (error && /handling_fee|auto_interest/.test(error.message)) {
+    ({ error } = await supabase.from("accounts").update({ ...parsed.data, ...parsed.invest }).eq("id", id));
+  }
   if (error) return { error: error.message };
   const moved = await syncAccountWalletNames(supabase, user.id, id, parsed.data.wallet_names);
   revalidatePath("/", "layout");
