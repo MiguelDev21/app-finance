@@ -10,6 +10,8 @@ import { getT } from "@/i18n/server";
 import { loadCore, loadWalletCards } from "@/lib/data";
 import { LanguageSwitch } from "./language-switch";
 import { ProfileForm } from "./profile-form";
+import { TusDatos } from "./tus-datos";
+import { formatDateTime } from "@/lib/dates";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -86,6 +88,13 @@ export default async function Ajustes() {
             );
           })}
         </ul>
+      </Card>
+
+      <Card>
+        <CardHeader title={s.data.title} subtitle={s.data.sub} />
+        <TusDatos
+          aceptado={profile.accepted_terms_at ? formatDateTime(profile.accepted_terms_at, lang) : null}
+        />
       </Card>
 
       <form action="/auth/signout" method="post">

@@ -80,6 +80,8 @@ export interface Profile {
   default_account_id: string | null;
   onboarded: boolean;
   invest_goal?: number;
+  accepted_terms_at?: string | null;
+  accepted_terms_version?: string | null;
 }
 
 export interface Account {

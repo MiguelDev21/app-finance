@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { getT } from "@/i18n/server";
 import { LoginButtons } from "./login-buttons";
@@ -10,9 +11,9 @@ export async function generateMetadata() {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; eliminada?: string }>;
 }) {
-  const { next, error } = await searchParams;
+  const { next, error, eliminada } = await searchParams;
   const { t } = await getT();
   return (
     <main className="pt-safe flex min-h-dvh flex-col lg:flex-row">
@@ -40,13 +41,27 @@ export default async function LoginPage({
         <div className="w-full max-w-sm">
           <h2 className="text-2xl font-bold tracking-tight">{t.login.enter}</h2>
           <p className="mt-1 text-sm text-muted">{t.login.private}</p>
+          {eliminada && (
+            <p className="mt-4 rounded-xl border border-income/30 bg-income/10 px-3 py-2 text-sm text-income">{t.login.deleted}</p>
+          )}
           {error && (
             <p className="mt-4 rounded-xl border border-expense/30 bg-expense/10 px-3 py-2 text-sm text-expense">
               {t.login.failed}
             </p>
           )}
           <LoginButtons next={next} appleEnabled={process.env.NEXT_PUBLIC_ENABLE_APPLE === "true"} />
-          <p className="mt-8 text-xs text-muted">
+          <p className="mt-6 text-xs leading-relaxed text-muted">
+            {t.login.legal}{" "}
+            <Link href="/terminos" className="font-semibold underline">
+              {t.login.terms}
+            </Link>{" "}
+            {t.login.and}{" "}
+            <Link href="/privacidad" className="font-semibold underline">
+              {t.login.privacy}
+            </Link>
+            .
+          </p>
+          <p className="mt-4 text-xs text-muted">
             {t.login.footer}
           </p>
         </div>

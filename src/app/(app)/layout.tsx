@@ -7,6 +7,7 @@ import { LiveRefresh } from "@/components/shell/live-refresh";
 import { PushKeeper } from "@/components/shell/push-keeper";
 import { getUser } from "@/lib/supabase/server";
 import { pendingCount } from "@/lib/data";
+import { LEGAL } from "@/lib/legal";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { supabase, user } = await getUser();
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase.from("profiles").select("full_name, onboarded").eq("id", user.id).single();
+  const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+  // Autorización de datos (Ley 1581): se pide antes de usar la app y otra vez si cambia la política.
+  if (profile && "accepted_terms_version" in profile && profile.accepted_terms_version !== LEGAL.version) redirect("/aceptar");
   if (!profile?.onboarded) redirect("/bienvenida");
   const pending = await pendingCount();
 

@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server";
 import { getUser } from "@/lib/supabase/server";
 import type { Institution } from "@/lib/types";
 import { OnboardingForm } from "./onboarding-form";
+import { LEGAL } from "@/lib/legal";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -14,9 +15,10 @@ export default async function Bienvenida() {
   const { supabase, user } = await getUser();
   if (!user) redirect("/login");
   const [{ data: profile }, { data: institutions }] = await Promise.all([
-    supabase.from("profiles").select("full_name, onboarded").eq("id", user.id).single(),
+    supabase.from("profiles").select("*").eq("id", user.id).single(),
     supabase.from("institutions").select("*").order("sort"),
   ]);
+  if (profile && "accepted_terms_version" in profile && profile.accepted_terms_version !== LEGAL.version) redirect("/aceptar?next=/bienvenida");
   if (profile?.onboarded) redirect("/inicio");
   const { t } = await getT();
 
