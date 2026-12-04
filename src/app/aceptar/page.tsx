@@ -6,7 +6,7 @@ import { LEGAL } from "@/lib/legal";
 import { getUser } from "@/lib/supabase/server";
 import { AceptarForm } from "./aceptar-form";
 
-export const metadata: Metadata = { title: "Antes de empezar · Pila" };
+export const metadata: Metadata = { title: "Antes de empezar" };
 export const dynamic = "force-dynamic";
 
 export default async function Aceptar({ searchParams }: { searchParams: Promise<{ next?: string }> }) {

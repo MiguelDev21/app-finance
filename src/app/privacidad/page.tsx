@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
 import { LEGAL } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Política de privacidad y tratamiento de datos · Pila" };
+export const metadata: Metadata = { title: "Política de privacidad y tratamiento de datos" };
 export const dynamic = "force-static";
 
 export default function Privacidad() {

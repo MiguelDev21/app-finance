@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
 import { LEGAL } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Términos y condiciones · Pila" };
+export const metadata: Metadata = { title: "Términos y condiciones" };
 export const dynamic = "force-static";
 
 export default function Terminos() {
