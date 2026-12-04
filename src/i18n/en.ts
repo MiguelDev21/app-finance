@@ -455,6 +455,7 @@ export const en: Dict = {
       notif: { name: "Pila · Bank alert", desc: "Reads alerts from your bank apps (Nu, Nequi, Bancolombia…)." },
       sms: { name: "Pila · Bank SMS", desc: "Reads your bank's messages." },
       flush: { name: "Send pending to Pila", desc: "Sends what was saved without internet." },
+      receipt: { name: "Pila · Comprobante", desc: "Reads the receipt on your screen (Nequi transfers, PSE, QR…)." },
     },
     heading: "Connect your iPhone",
     subtitle: "So your payments are logged automatically",
@@ -472,6 +473,7 @@ export const en: Dict = {
         offline: { title: "Offline", desc: "Don't lose payments made without internet." },
         sms: { title: "Bank SMS", desc: "Transfers, PSE and physical card." },
         avisos: { title: "App alerts", desc: "Notifications from Nequi, Nu… (if your iOS allows it)." },
+        receipt: { title: "Receipts", desc: "Nequi transfers and payments with no alert: double-tap the back of your iPhone." },
         cards: { title: "Apple Wallet cards", desc: "Link each detected card to its account." },
       },
       back: "Shortcuts",
@@ -619,6 +621,21 @@ export const en: Dict = {
         title2: "[[Shortcut Input]] → [[Title]].",
         body: "[[Shortcut Input]] → [[Body]].",
         app: "[[Shortcut Input]] → [[App]]. Important: this tells Pila which bank the money left from (the text sometimes names the destination bank).",
+      },
+      receipt: {
+        intro:
+          "Nequi doesn't alert you when you send money, but it does show a receipt. With this shortcut, as soon as you see it on screen you double-tap the back of your iPhone and Pila logs it: who, how much, from which account and when. It also works with Daviplata, PSE, QR payments or any app that shows a receipt.",
+        steps: [
+          "In Shortcuts, [[Shortcuts]] tab → [[+]]. Name it **Pila · Comprobante**.",
+          "Add [[Take Screenshot]]. The image isn't saved to Photos: it only lives while the shortcut runs.",
+          "Add [[Extract Text from Image]] (using the [[Screenshot]]). It's read on your iPhone; Pila only gets the text.",
+          "Add [[Get Contents of URL]] with the URL above, method [[POST]], body [[JSON]] and these fields:",
+          "To see the result: [[Get Dictionary Value]] for key **message**, then [[Show Notification]] with the [[Dictionary Value]] and title **Pila**.",
+          "Trigger it with a gesture: Settings → Accessibility → Touch → [[Back Tap]] → [[Double Tap]] → **Pila · Comprobante**. If your iPhone has an [[Action Button]], you can put it there too (Settings → Action Button → Shortcut).",
+        ],
+        text: "[[Text]] (the result of Extract Text).",
+        tipOpen: "Use it with the full receipt on screen (To, Amount, Date). If you send the same receipt twice, Pila won't log it twice.",
+        tipShare: "For older receipts: open the screenshot in Photos, tap Share → Pila · Comprobante (in the shortcut, swap [[Take Screenshot]] for [[Shortcut Input]] and enable it in the share sheet).",
       },
       siri: {
         title: "“Hey Siri, expense in Pila”",

@@ -458,6 +458,7 @@ export const es = {
       sms: { name: "Pila · SMS del banco", desc: "Lee los mensajes de tu banco." },
       notif: { name: "Pila · Aviso del banco", desc: "Lee los avisos de las apps de tus bancos (Nu, Nequi, Bancolombia…)." },
       flush: { name: "Enviar pendientes a Pila", desc: "Manda lo que quedó guardado sin internet." },
+      receipt: { name: "Pila · Comprobante", desc: "Lee el comprobante que tienes en pantalla (envíos de Nequi, PSE, QR…)." },
     },
     heading: "Conecta tu iPhone",
     subtitle: "Para que tus pagos se registren solos",
@@ -475,6 +476,7 @@ export const es = {
         offline: { title: "Sin conexión", desc: "Que no se pierdan pagos hechos sin internet." },
         sms: { title: "SMS del banco", desc: "Transferencias, PSE y tarjeta física." },
         avisos: { title: "Avisos de apps", desc: "Notificaciones de Nequi, Nu… (si tu iOS lo permite)." },
+        receipt: { title: "Comprobantes", desc: "Envíos de Nequi y pagos que no avisan: dos toques atrás del iPhone." },
         cards: { title: "Tarjetas de Apple Wallet", desc: "Vincula cada tarjeta detectada con su cuenta." },
       },
       back: "Atajos",
@@ -623,6 +625,21 @@ export const es = {
         title2: "[[Entrada del atajo]] → [[Título]].",
         body: "[[Entrada del atajo]] → [[Cuerpo]].",
         app: "[[Entrada del atajo]] → [[App]]. Importante: así Pila sabe de qué banco salió la plata (el texto a veces nombra el banco de destino).",
+      },
+      receipt: {
+        intro:
+          "Nequi no avisa cuando envías plata, pero sí te muestra el comprobante. Con este atajo, apenas lo veas en pantalla das dos toques en la parte de atrás del iPhone y Pila lo registra: a quién, cuánto, de qué cuenta y la fecha. Sirve también con Daviplata, PSE, pagos con QR o cualquier app que te muestre un comprobante.",
+        steps: [
+          "En Atajos, pestaña [[Atajos]] → [[+]]. Llámalo **Pila · Comprobante**.",
+          "Agrega [[Tomar captura de pantalla]]. La imagen no se guarda en Fotos: solo vive mientras corre el atajo.",
+          "Agrega [[Extraer texto de la imagen]] (usa la [[Captura de pantalla]]). Todo se lee dentro de tu iPhone; a Pila solo le llega el texto.",
+          "Agrega [[Obtener contenido de URL]] con la URL de arriba, método [[POST]], cuerpo [[JSON]] y estos campos:",
+          "Para ver el resultado: [[Obtener valor del diccionario]] con clave **message** y luego [[Mostrar notificación]] con el [[Valor del diccionario]] y título **Pila**.",
+          "Actívalo con un gesto: Ajustes → Accesibilidad → Tocar → [[Tocar atrás]] → [[Doble toque]] → **Pila · Comprobante**. Si tu iPhone tiene [[Botón de acción]], también lo puedes poner ahí (Ajustes → Botón de acción → Atajo).",
+        ],
+        text: "[[Texto]] (el resultado de Extraer texto).",
+        tipOpen: "Úsalo con el comprobante abierto y completo en pantalla (Para, ¿Cuánto?, Fecha). Si mandas el mismo comprobante dos veces, Pila no lo registra doble.",
+        tipShare: "Para comprobantes viejos: abre el pantallazo en Fotos, toca Compartir → Pila · Comprobante (en el atajo, cambia [[Tomar captura de pantalla]] por [[Entrada del atajo]] y actívalo en la hoja de compartir).",
       },
       siri: {
         title: "“Oye Siri, gasto en Pila”",

@@ -197,7 +197,7 @@ function Troubleshoot() {
 
 /* ═════════════ Guías por tipo ═════════════ */
 
-export type GuideKind = "wallet" | "siri" | "sms" | "avisos" | "offline";
+export type GuideKind = "wallet" | "siri" | "sms" | "avisos" | "receipt" | "offline";
 
 export function ShortcutGuide({ kind, endpoint }: { kind: GuideKind; endpoint: string }) {
   // Un solo código para todos los atajos: se carga desde tu cuenta (MyCodeCard) y llena los campos "token".
@@ -210,6 +210,7 @@ export function ShortcutGuide({ kind, endpoint }: { kind: GuideKind; endpoint: s
         {kind === "siri" && <SiriGuide endpoint={endpoint} />}
         {kind === "sms" && <SmsGuide endpoint={endpoint} />}
         {kind === "avisos" && <AvisosGuide endpoint={endpoint} />}
+        {kind === "receipt" && <ReceiptGuide endpoint={endpoint} />}
         {kind === "offline" && <OfflineGuide endpoint={endpoint} />}
       </div>
     </TokenCtx.Provider>
@@ -407,6 +408,36 @@ function AvisosGuide({ endpoint }: { endpoint: string }) {
             { k: "text", how: x.notif.body },
             { k: "sender", how: x.notif.app },
           ]}
+        />
+      </StepCard>
+    </>
+  );
+}
+
+function ReceiptGuide({ endpoint }: { endpoint: string }) {
+  const { t } = useT();
+  const x = t.shortcuts.extra;
+  const r = x.receipt;
+  const h = t.shortcuts.hub;
+  return (
+    <>
+      <Card>
+        <p className="text-[15px]">{r.intro}</p>
+      </Card>
+      <TokenStep n={1} />
+      <StepCard n={2} title={h.stepBuild}>
+        <OpenShortcuts />
+        <UrlStep endpoint={endpoint} />
+        <Steps
+          steps={r.steps}
+          fieldsAt={3}
+          fields={[
+            { k: "token", how: x.sameToken },
+            { k: "kind", how: x.word, value: "notification" },
+            { k: "text", how: r.text },
+            { k: "sender", how: x.word, value: "Comprobante" },
+          ]}
+          tips={{ 5: [{ text: r.tipOpen }, { text: r.tipShare }] }}
         />
       </StepCard>
     </>

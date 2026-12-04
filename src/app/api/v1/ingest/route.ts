@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDict, isLang } from "@/i18n";
 import { ingest, parseBatch, type IngestPayload } from "@/lib/ingest";
+import { readReceipt } from "@/lib/receipt";
 import { createAdminClient } from "@/lib/supabase/server";
 import { hashToken, readBearer } from "@/lib/tokens";
 
@@ -128,6 +129,7 @@ export async function POST(req: Request) {
     if (q.text !== undefined) q.text = asText(q.text).slice(0, 500) || undefined;
     if (q.description !== undefined) q.description = asText(q.description).slice(0, 300) || undefined;
   }
+  let fromReceipt = false;
   if (body.kind === "sms" || body.kind === "notification") {
     const b = body as { text: unknown; title?: unknown; sender?: unknown };
     const text = asText(b.text).slice(0, 2000);
@@ -140,6 +142,20 @@ export async function POST(req: Request) {
     b.sender = sender || undefined;
     if (!b.text && !b.title) {
       return NextResponse.json({ ok: false, message: "No llegó el texto del aviso" }, { status: 400 });
+    }
+    // Pantallazo de un comprobante (atajo "Pila · Comprobante"): "Para / ¿Cuánto? / Fecha…"
+    // se convierte en un aviso normal, con la fecha y la referencia del comprobante.
+    const rc = readReceipt([title, text].filter(Boolean).join("\n"));
+    if (rc) {
+      fromReceipt = true;
+      b.text = rc.text;
+      b.title = undefined;
+      b.sender = rc.sender ?? b.sender;
+      const c = body as { date?: string; client_id?: string };
+      if (!c.date && rc.date) c.date = rc.date;
+      if (!c.client_id && rc.ref) c.client_id = `rcpt:${rc.ref}`;
+    } else if (/comprobante/i.test(sender)) {
+      fromReceipt = true;
     }
   }
 
@@ -159,7 +175,11 @@ export async function POST(req: Request) {
       ok: result.ok,
       // Si se ignoró (publicidad, avisos sin monto), no va "message": así el "Si … tiene
       // cualquier valor" del atajo da falso y no sale ninguna notificación vacía.
-      message: result.ignored ? undefined : result.message,
+      message: result.ignored
+        ? fromReceipt
+          ? "No encontré un comprobante en la pantalla. Ábrelo completo (Para, ¿Cuánto?, Fecha) y vuelve a intentar."
+          : undefined
+        : result.message,
       id: result.id,
       duplicate: result.duplicate ?? false,
       queued: result.queued ?? false,
