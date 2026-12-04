@@ -212,8 +212,20 @@ export function ShortcutGuide({ kind, endpoint }: { kind: GuideKind; endpoint: s
         {kind === "avisos" && <AvisosGuide endpoint={endpoint} />}
         {kind === "receipt" && <ReceiptGuide endpoint={endpoint} />}
         {kind === "offline" && <OfflineGuide endpoint={endpoint} />}
+        <AllowNote />
       </div>
     </TokenCtx.Provider>
+  );
+}
+
+/** En todos los atajos: la primera vez hay que darle "Permitir siempre". */
+export function AllowNote() {
+  const { t } = useT();
+  return (
+    <div className="space-y-2">
+      <p className="px-1 text-sm font-bold">{t.shortcuts.allowTitle}</p>
+      <Tip tone="warn" text={t.shortcuts.allowNote} />
+    </div>
   );
 }
 

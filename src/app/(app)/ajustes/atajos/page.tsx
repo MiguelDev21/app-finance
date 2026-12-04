@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, ChevronRight, ReceiptText, CreditCard, Download, KeyRound, Mic, Smartphone, MessageSquare, WifiOff } from "lucide-react";
+import { Bell, ChevronRight, ReceiptText, Download, KeyRound, Mic, Smartphone, MessageSquare, WifiOff } from "lucide-react";
 import { revokeApiToken } from "@/app/actions/settings";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui/card";
@@ -8,13 +8,14 @@ import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/data";
 import { formatDateTime } from "@/lib/dates";
 import { MyCodeCard } from "@/components/my-code";
+import { AllowNote } from "./guides";
 
 export async function generateMetadata() {
   const { t } = await getT();
   return { title: t.shortcuts.title };
 }
 
-type Item = { href: string; key: "wallet" | "siri" | "offline" | "sms" | "avisos" | "receipt" | "cards"; Icon: typeof Mic; source?: string; recommended?: boolean };
+type Item = { href: string; key: "wallet" | "siri" | "offline" | "sms" | "avisos" | "receipt"; Icon: typeof Mic; source?: string; recommended?: boolean };
 
 const ITEMS: Item[] = [
   { href: "/ajustes/atajos/apple-pay", key: "wallet", Icon: Smartphone, source: "wallet", recommended: true },
@@ -23,7 +24,6 @@ const ITEMS: Item[] = [
   { href: "/ajustes/atajos/sms", key: "sms", Icon: MessageSquare, source: "sms" },
   { href: "/ajustes/atajos/avisos", key: "avisos", Icon: Bell, source: "notification" },
   { href: "/ajustes/atajos/comprobante", key: "receipt", Icon: ReceiptText },
-  { href: "/ajustes/tarjetas", key: "cards", Icon: CreditCard },
 ];
 
 export default async function Atajos() {
@@ -56,6 +56,8 @@ export default async function Atajos() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <PageHeader title={sc.title} subtitle={h.intro} />
+
+      <AllowNote />
 
       <Card>
         <CardHeader title={sc.code.title} subtitle={sc.code.sub} />

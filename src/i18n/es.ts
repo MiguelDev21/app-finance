@@ -509,6 +509,9 @@ export const es = {
     heroText:
       "Vas a crear una “automatización” en la app **Atajos** del iPhone. Es como una regla: _“cuando pague con mi tarjeta, avísale a Pila”_. Sigue los pasos en orden. Cada valor que debes escribir tiene un botón para copiarlo.",
     openApp: "Abrir la app Atajos",
+    allowTitle: "Importante: la primera vez dale “Permitir”",
+    allowNote:
+      "La primera vez que se ejecute cada atajo, el iPhone te pregunta si puede conectarse con Pila (y, en Comprobantes, si puede tomar la captura). Toca **Permitir siempre**. Así queda autorizado y desde ahí se ejecuta solo, sin volver a preguntar. Consejo: después de armarlo, córrelo una vez a mano tocándolo en Atajos para responder esos permisos de una vez.",
     easier: "Más fácil",
     installTitle: "Instala el atajo listo",
     installText: "Con esto te saltas el paso 3. Al instalarlo, el iPhone te pedirá tu código de conexión (el del paso 1).",
@@ -606,7 +609,6 @@ export const es = {
           "En [[El mensaje contiene]] escribe **$**. Si quieres, en [[Remitente]] elige el número de tu banco.",
           "Marca [[Ejecutar inmediatamente]] → [[Siguiente]] → [[Nueva automatización en blanco]].",
           "Agrega [[Obtener contenido de URL]] con la misma URL, método [[POST]], cuerpo [[JSON]] y estos campos:",
-          "Para que te avise cada vez: agrega [[Obtener valor del diccionario]] con clave **message**, luego [[Si]] → [[Valor del diccionario]] → [[tiene cualquier valor]], y adentro [[Mostrar notificación]] con el [[Valor del diccionario]] y título **Pila**. Te sale “Gasto $… · cuenta” apenas se registra; la publicidad del banco Pila la ignora y no te avisa nada.",
         ],
         text: "[[Entrada del atajo]] → toca la burbuja → [[Contenido]].",
         sender: "[[Entrada del atajo]] → toca la burbuja → [[Remitente]].",
@@ -619,7 +621,6 @@ export const es = {
           "En Atajos → [[Automatización]] → [[+]], elige [[Notificación]] (“Cuando recibo una notificación de…”) y selecciona las apps de tus bancos: Nu, Nequi, Bancolombia…",
           "Verifica que quede en [[Ejecutar inmediatamente]]. El bloque “Recibir … de Ninguna parte” que aparece arriba es normal.",
           "Agrega [[Obtener contenido de URL]] con la misma URL, método [[POST]], cuerpo [[JSON]] y estos campos:",
-          "Para que te avise cada vez: agrega [[Obtener valor del diccionario]] con clave **message**, luego [[Si]] → [[Valor del diccionario]] → [[tiene cualquier valor]], y adentro [[Mostrar notificación]] con el [[Valor del diccionario]] y título **Pila**. Te sale “Gasto $… · cuenta” apenas se registra; la publicidad del banco Pila la ignora y no te avisa nada.",
           "Para probar sin mover plata: agrega también [[Recordatorios]] a la lista y crea un recordatorio “Enviaste $1.000” para dentro de un minuto. Cuando funcione, quita Recordatorios (ese de prueba queda en Pendientes porque no sabe de qué banco es: descártalo).",
         ],
         title2: "[[Entrada del atajo]] → [[Título]].",
@@ -860,7 +861,6 @@ export const es = {
       "Agrega [[Obtener archivo]]: **Pila/cola.txt** (en la carpeta de Atajos).",
       "Agrega [[Obtener contenido de URL]] con la misma URL, método [[POST]], cuerpo [[JSON]] y 2 campos: **token** = tu código · **batch** = [[Archivo]].",
       "Agrega [[Guardar archivo]]: texto vacío (o un espacio), destino **Pila/cola.txt**, activa [[Sobrescribir si existe]] y apaga [[Preguntar dónde guardar]]. Esto vacía la cola solo si el envío funcionó.",
-      "Opcional: [[Mostrar notificación]] con [[Contenido de URL]] → clave **message**.",
     ],
     offlineTip:
       "Si no hay internet, el atajo se detiene en el paso 6 y el pago queda guardado en el archivo. Pila reconoce los repetidos, así que reenviar nunca duplica nada.",

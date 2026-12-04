@@ -506,6 +506,9 @@ export const en: Dict = {
     heroText:
       "You'll create an “automation” in the iPhone **Shortcuts** app. It's like a rule: _“when I pay with my card, tell Pila”_. Follow the steps in order. Every value you need to enter has a copy button.",
     openApp: "Open the Shortcuts app",
+    allowTitle: "Important: tap “Allow” the first time",
+    allowNote:
+      "The first time each shortcut runs, your iPhone asks whether it can connect to Pila (and, for Receipts, whether it can take the screenshot). Tap **Always Allow**. That authorizes it and from then on it runs on its own without asking again. Tip: after building it, run it once by hand from Shortcuts to answer those prompts in one go.",
     easier: "Easier",
     installTitle: "Install the ready-made shortcut",
     installText: "This skips step 3. When you install it, your iPhone will ask for your connection code (from step 1).",
@@ -602,7 +605,6 @@ export const en: Dict = {
           "In [[Message Contains]] type **$**. Optionally, in [[Sender]] choose your bank's number.",
           "Select [[Run Immediately]] → [[Next]] → [[New Blank Automation]].",
           "Add [[Get Contents of URL]] with the same URL, method [[POST]], body [[JSON]] and these fields:",
-          "To get notified every time: add [[Get Dictionary Value]] with key **message**, then [[If]] → [[Dictionary Value]] → [[has any value]], and inside it [[Show Notification]] with the [[Dictionary Value]] and title **Pila**. You'll see “Expense $… · account” right away; bank ads are ignored by Pila and stay silent.",
         ],
         text: "[[Shortcut Input]] → tap the bubble → [[Content]].",
         sender: "[[Shortcut Input]] → tap the bubble → [[Sender]].",
@@ -615,7 +617,6 @@ export const en: Dict = {
           "In Shortcuts → [[Automation]] → [[+]], choose [[Notification]] (“When I receive a notification from…”) and select your bank apps: Nu, Nequi, Bancolombia…",
           "Make sure it's set to [[Run Immediately]]. The “Receive … from Nowhere” block at the top is normal.",
           "Add [[Get Contents of URL]] with the same URL, method [[POST]], body [[JSON]] and these fields:",
-          "To get notified every time: add [[Get Dictionary Value]] with key **message**, then [[If]] → [[Dictionary Value]] → [[has any value]], and inside it [[Show Notification]] with the [[Dictionary Value]] and title **Pila**. You'll see “Expense $… · account” right away; bank ads are ignored by Pila and stay silent.",
           "To test without moving money: also add [[Reminders]] to the list and create a reminder “Enviaste $1.000” due in a minute. Once it works, remove Reminders (that test lands in Pending because it doesn't know the bank: discard it).",
         ],
         title2: "[[Shortcut Input]] → [[Title]].",
@@ -855,7 +856,6 @@ export const en: Dict = {
       "Add [[Get File]]: **Pila/cola.txt** (in the Shortcuts folder).",
       "Add [[Get Contents of URL]] with the same URL, method [[POST]], body [[JSON]] and 2 fields: **token** = your code · **batch** = [[File]].",
       "Add [[Save File]]: empty text (or a space), destination **Pila/cola.txt**, turn on [[Overwrite If File Exists]] and turn off [[Ask Where to Save]]. This empties the queue only if sending worked.",
-      "Optional: [[Show Notification]] with [[Contents of URL]] → key **message**.",
     ],
     offlineTip:
       "With no internet, the shortcut stops at step 6 and the payment stays in the file. Pila recognizes repeats, so resending never duplicates anything.",
