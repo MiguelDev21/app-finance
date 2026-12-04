@@ -60,7 +60,10 @@ export function TxForm({
 
   const assets = accounts.filter((a) => !isDebt(a.type));
   const debts = accounts.filter((a) => isDebt(a.type));
-  const cats = [...categories, ...localCats].filter((c) => c.kind === (type === "income" ? "income" : "expense"));
+  // Las recién creadas aquí se muestran ya; cuando el servidor las trae, no se repiten
+  const cats = [...categories, ...localCats.filter((l) => !categories.some((c) => c.id === l.id))].filter(
+    (c) => c.kind === (type === "income" ? "income" : "expense"),
+  );
   const cash = accounts.find((a) => a.type === "cash");
   const cashTarget = cash?.id ?? NEW_CASH;
   const withdrawing = type === "transfer" && toAccount === cashTarget;

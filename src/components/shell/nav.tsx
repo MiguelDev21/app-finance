@@ -84,6 +84,7 @@ export function Sidebar({ name, pending = 0 }: { name: string; pending?: number 
  */
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
+  const path = usePathname();
   useEffect(() => {
     const isTextField = (el: Element | null) =>
       !!el &&
@@ -93,22 +94,29 @@ function useKeyboardOpen() {
           !["button", "submit", "checkbox", "radio", "range", "color", "file", "hidden"].includes((el as HTMLInputElement).type)) ||
         (el as HTMLElement).isContentEditable);
 
+    // Se esconde solo si el teclado está REALMENTE abierto (la pantalla visible se encoge).
+    // Antes bastaba con que un campo tuviera el foco: al abrir "Registrar", el monto toma el foco
+    // solo, iOS no muestra el teclado, y la barra quedaba escondida (y así seguía al devolverse).
     const check = () => {
       const vv = window.visualViewport;
-      const shrunk = vv ? window.innerHeight - vv.height > 120 : false;
-      setOpen(isTextField(document.activeElement) || shrunk);
+      if (vv) setOpen(window.innerHeight - vv.height > 120 && isTextField(document.activeElement));
+      else setOpen(isTextField(document.activeElement));
     };
-    const onFocusOut = () => setTimeout(check, 50); // espera a que el foco pase al siguiente campo
-
-    document.addEventListener("focusin", check);
-    document.addEventListener("focusout", onFocusOut);
+    const later = () => setTimeout(check, 80);
+    check();
+    document.addEventListener("focusin", later);
+    document.addEventListener("focusout", later);
     window.visualViewport?.addEventListener("resize", check);
+    window.addEventListener("pageshow", check);
+    document.addEventListener("visibilitychange", check);
     return () => {
-      document.removeEventListener("focusin", check);
-      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("focusin", later);
+      document.removeEventListener("focusout", later);
       window.visualViewport?.removeEventListener("resize", check);
+      window.removeEventListener("pageshow", check);
+      document.removeEventListener("visibilitychange", check);
     };
-  }, []);
+  }, [path]); // al cambiar de pantalla se vuelve a revisar
   return open;
 }
 

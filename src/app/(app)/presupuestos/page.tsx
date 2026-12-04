@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ChevronRight, Plus, Trash2, TrendingUp } from "lucide-react";
+import { ChevronRight, Trash2, TrendingUp } from "lucide-react";
 import { setBudget } from "@/app/actions/budgets";
 import { deleteCategory, updateCategoryKeywords } from "@/app/actions/categories";
 import { CategoryIcon } from "@/components/icon";
-import { NewCategoryForm } from "@/components/category-new";
+import { NewCategoryButton } from "@/components/category-new";
 import { Button } from "@/components/ui/button";
 import { Card, PageHeader, Progress } from "@/components/ui/card";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -51,9 +51,7 @@ export default async function Presupuestos() {
         title={b_.title}
         subtitle={b_.subtitle}
         action={
-          <a href="#nueva" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-semibold text-brand-ink active:scale-95">
-            <Plus className="size-4" /> {t.cats.newShort}
-          </a>
+          <NewCategoryButton />
         }
       />
 
@@ -164,11 +162,6 @@ export default async function Presupuestos() {
         })}
       </div>
 
-      <Card id="nueva" className="mt-6 scroll-mt-20">
-        <h2 className="text-lg font-bold">{t.cats.formTitle}</h2>
-        <p className="mb-4 text-sm text-muted">{t.cats.formSub}</p>
-        <NewCategoryForm />
-      </Card>
     </div>
   );
 }
