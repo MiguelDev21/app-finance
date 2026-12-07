@@ -1,4 +1,5 @@
 import "server-only";
+import { lastDebtPayments } from "@/lib/card-paid";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { catName, getDict, isLang } from "@/i18n";
 import { numAccount, numTx } from "@/lib/data";
@@ -73,6 +74,7 @@ export async function buildSummary(db: SupabaseClient, userId: string) {
     35,
     { card: t.home.cardPayment, installment: t.home.installment, bill: t.bills.label },
     bills,
+    await lastDebtPayments(db, userId),
   );
   const free = freeToSpend({
     expectedIncome: Number(profile?.monthly_income ?? 0),

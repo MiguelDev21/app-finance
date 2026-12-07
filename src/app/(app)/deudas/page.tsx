@@ -7,7 +7,8 @@ import { buttonClass } from "@/components/ui/button";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Progress } from "@/components/ui/card";
 import { BillsSection } from "@/components/bills-section";
 import { loadBills, loadCore, loadPlans } from "@/lib/data";
-import { daysUntil, formatDay, nextDateForDay, nextInstallmentDate, periodKey } from "@/lib/dates";
+import { cardNextDue, daysUntil, formatDay, nextInstallmentDate, periodKey } from "@/lib/dates";
+import { lastDebtPayments } from "@/lib/card-paid";
 import { billStatuses, remainingPlanDebt, totals } from "@/lib/finance";
 import { formatCOP, percent } from "@/lib/money";
 import type { Account, InstallmentPlan, Institution } from "@/lib/types";
@@ -21,13 +22,14 @@ export async function generateMetadata() {
 
 export default async function Deudas() {
   const period = periodKey();
-  const [{ accounts, institutions }, plans, { t, lang }, billData] = await Promise.all([
+  const [{ accounts, institutions, supabase }, plans, { t, lang }, billData] = await Promise.all([
     loadCore(),
     loadPlans(),
     getT(),
     loadBills(period),
   ]);
   const bills = billStatuses(billData.bills, billData.payments, period);
+  const cardPaid = await lastDebtPayments(supabase);
   const d = t.debts;
   const tot = totals(accounts);
   const cards = accounts.filter((a) => a.type === "credit_card");
@@ -83,7 +85,7 @@ export default async function Deudas() {
       <Section t={t} title={d.cardsSection} empty={d.cardsEmpty} newHref="/cuentas/nueva?tipo=credit_card">
         {cards.map((a) => {
           const used = percent(a.balance, a.credit_limit ?? 0);
-          const due = a.due_day ? nextDateForDay(a.due_day) : null;
+          const due = a.due_day ? cardNextDue(a.due_day, cardPaid[a.id]) : null;
           return (
             <DebtCard key={a.id} account={a} institutions={institutions} t={t}>
               {a.credit_limit ? (

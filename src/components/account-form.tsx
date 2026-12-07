@@ -1,6 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { goBack } from "@/components/shell/nav-stack";
+import { Toast } from "@/components/ui/toast";
 import { Check, CreditCard } from "lucide-react";
 import { createAccount, updateAccount } from "@/app/actions/accounts";
 import { Button } from "@/components/ui/button";
@@ -37,6 +40,13 @@ export function AccountForm({
   );
   const [walletText, setWalletText] = useState("");
   const [state, action, pending] = useActionState(account ? updateAccount : createAccount, null);
+  const router = useRouter();
+  // Al editar: "Guardado" y de vuelta a la vista desde la que entraste
+  useEffect(() => {
+    if (!account || !state?.ok) return;
+    const id = setTimeout(() => goBack(router, isDebt(account.type) ? "/deudas" : "/cuentas"), 900);
+    return () => clearTimeout(id);
+  }, [state, account, router]);
   const debt = isDebt(type);
   const types = account ? [account.type] : debt ? DEBT_TYPES : ASSET_TYPES;
   const suggestions = detectedCards.filter((c) => !walletNames.includes(c));
@@ -214,6 +224,7 @@ export function AccountForm({
       </div>
       {state?.error && <p className="text-sm font-medium text-expense">{state.error}</p>}
       {state?.ok && <p className="text-sm font-medium text-income">{state.message}</p>}
+      {state?.ok && account && <Toast text={state.message ?? t.common.saved} />}
       <Button type="submit" variant="brand" size="lg" className={cn("w-full")} disabled={pending}>
         {pending ? t.common.saving : account ? t.tx.saveChanges : f.submitNew}
       </Button>

@@ -115,6 +115,20 @@ export function BackLink({ href, onClick, ...p }: LinkProps) {
   );
 }
 
+/**
+ * Vuelve a la vista desde la que entraste (después de guardar o eliminar).
+ * Si no hay a dónde volver (abriste el enlace directo), va a `fallback`.
+ */
+export function goBack(router: Router, fallback: string) {
+  if (depth > 0 && prevPath) {
+    router.back();
+    // La vista anterior puede estar en caché: que traiga los datos nuevos
+    setTimeout(() => router.refresh(), 120);
+  } else {
+    router.replace(fallback);
+  }
+}
+
 /** Lleva la cuenta de páginas encima de la pestaña. Va una vez en el layout de la app. */
 export function NavStackTracker() {
   const pathname = usePathname();

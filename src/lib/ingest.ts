@@ -295,7 +295,14 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     if (asExpense && asExpense.length) {
       await db
         .from("transactions")
-        .update({ type: "debt_payment", to_account_id: cardPaidTo.id, category_id: null, merchant: null, needs_review: false })
+        .update({
+          type: "debt_payment",
+          to_account_id: cardPaidTo.id,
+          installment_plan_id: await planFor(db, userId, cardPaidTo.id, amount),
+          category_id: null,
+          merchant: null,
+          needs_review: false,
+        })
         .eq("id", asExpense[0].id)
         .eq("user_id", userId);
       const fromName = accounts.find((a) => a.id === asExpense[0].account_id)?.name ?? "";
@@ -421,8 +428,12 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     category_id = (kind === "income" ? pool.find((c) => c.name === "Ingreso extra") : pool[0])?.id ?? null;
   }
 
+  // Pago a una deuda a cuotas: se marca la cuota correspondiente
+  const installment_plan_id = type === "debt_payment" && ownTarget ? await planFor(db, userId, ownTarget.id, amount) : null;
+
   // Record<string, unknown> para poder agregar columnas opcionales sin que el tipado de Supabase lo rechace.
   const row: Record<string, unknown> = {
+    installment_plan_id,
     user_id: userId,
     type,
     amount,
@@ -593,6 +604,28 @@ function findAccountByHint(accounts: Account[], hint: string | null) {
   const re = new RegExp(`\\b${h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
   const candidates = accounts.filter((a) => re.test(norm(a.name)) || (a.institution_id && re.test(norm(a.institution_id))));
   return candidates.find((a) => !isDebt(a.type)) ?? candidates[0];
+}
+
+/**
+ * Si la deuda es a cuotas (Addi, Sistecrédito, un crédito), busca la cuota que se está pagando:
+ * la del plan activo cuyo valor de cuota se parece al monto; si solo hay uno activo, ese.
+ * Así el pago cuenta como cuota pagada y la siguiente fecha pasa al otro mes.
+ */
+async function planFor(db: SupabaseClient, userId: string, accountId: string, amount: number) {
+  const { data } = await db
+    .from("installment_plans")
+    .select("id, installment_amount, first_due_date, installments_paid")
+    .eq("user_id", userId)
+    .eq("account_id", accountId)
+    .eq("status", "active")
+    .order("first_due_date");
+  const plans = (data ?? []).map((p) => ({ ...p, installment_amount: Number(p.installment_amount) }));
+  if (!plans.length) return null;
+  const close = plans
+    .map((p) => ({ p, diff: Math.abs(p.installment_amount - amount) }))
+    .filter((x) => x.diff <= Math.max(2000, x.p.installment_amount * 0.03))
+    .sort((a, b) => a.diff - b.diff)[0];
+  return close?.p.id ?? (plans.length === 1 ? plans[0].id : null);
 }
 
 function pickByInstitution(accounts: Account[], institutionId: string | null, isCredit: boolean) {

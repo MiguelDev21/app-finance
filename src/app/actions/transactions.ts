@@ -94,6 +94,16 @@ export async function deleteTransaction(fd: FormData) {
   redirect("/movimientos", RedirectType.replace);
 }
 
+/** Elimina y responde (la pantalla muestra "Eliminando…" y vuelve sola). */
+export async function removeTransaction(id: string): Promise<{ ok: boolean; error?: string }> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("transactions").delete().eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  // Sin revalidatePath: recargaría esta misma pantalla (ya sin el movimiento → 404).
+  // La pantalla vuelve atrás y refresca la vista anterior.
+  return { ok: true };
+}
+
 export async function markReviewed(fd: FormData) {
   const { supabase } = await requireUser();
   const id = str(fd, "id");

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lastDebtPayments } from "@/lib/card-paid";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, ChevronRight, CreditCard } from "lucide-react";
 import { DebtBars, MonthFlowChart, SpendingDonut } from "@/components/charts";
 import { CategoryIcon, InstitutionBadge } from "@/components/icon";
@@ -40,6 +41,7 @@ export default async function Inicio() {
     .select("id", { count: "exact", head: true })
     .is("account_id", null);
 
+  const cardPaid = await lastDebtPayments(supabase);
   const { daysInMonth, today } = monthRange();
   const daysLeft = daysInMonth - today + 1;
   const tot = totals(accounts);
@@ -51,6 +53,7 @@ export default async function Inicio() {
     35,
     { card: t.home.cardPayment, installment: t.home.installment, bill: t.bills.label },
     bills,
+    cardPaid,
   );
   const free = freeToSpend({
     expectedIncome: Number(profile.monthly_income),

@@ -1,5 +1,5 @@
 // Cálculos del panel. Funciones puras, fáciles de probar.
-import { bogotaYearMonth, calDate, dateInMonth, daysUntil, monthIndex, nextDateForDay, nextInstallmentDate, parsePeriod, periodOfIndex } from "@/lib/dates";
+import { bogotaYearMonth, calDate, cardNextDue, dateInMonth, daysUntil, monthIndex, nextInstallmentDate, parsePeriod, periodOfIndex } from "@/lib/dates";
 import { FREQ_MONTHS, isDebt, type Account, type BillPayment, type Category, type InstallmentPlan, type RecurringBill, type Transaction } from "@/lib/types";
 
 export function totals(accounts: Account[]) {
@@ -153,6 +153,8 @@ export function upcomingPayments(
     installment: (acc, n, total) => `${acc} · cuota ${n}/${total}`,
   },
   bills: BillStatus[] = [],
+  /** Último pago a cada tarjeta (id → fecha): si ya pagaste este ciclo, la fecha pasa al otro mes */
+  cardPaid: Record<string, string> = {},
 ): UpcomingPayment[] {
   const out: UpcomingPayment[] = [];
   // Pagos fijos del mes que aún no se han pagado (incluye vencidos: inDays negativo)
@@ -162,7 +164,7 @@ export function upcomingPayments(
   }
   for (const a of accounts) {
     if (a.type === "credit_card" && a.due_day && a.balance > 0) {
-      const date = nextDateForDay(a.due_day);
+      const date = cardNextDue(a.due_day, cardPaid[a.id]);
       out.push({ id: a.id, label: a.name, detail: labels.card, amount: a.balance, date, inDays: daysUntil(date), kind: "card" });
     }
   }

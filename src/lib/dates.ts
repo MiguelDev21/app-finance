@@ -58,6 +58,22 @@ export function nextDateForDay(day: number, from = new Date()) {
   return calDate(ny, nm, Math.min(day, daysIn(ny, nm)));
 }
 
+/**
+ * Próxima fecha de pago de una tarjeta. Si ya le hiciste un pago en este ciclo
+ * (después de la fecha límite anterior), ese mes queda cubierto y pasa al siguiente.
+ */
+export function cardNextDue(dueDay: number, lastPayment?: string | Date | null, from = new Date()) {
+  const next = nextDateForDay(dueDay, from);
+  if (!lastPayment) return next;
+  const prev = nextDateForDay(dueDay, new Date(next.getTime() - 31 * 86_400_000));
+  const paid = new Date(lastPayment);
+  const prevDue = prev.getTime() < next.getTime() ? prev : nextDateForDay(dueDay, new Date(next.getTime() - 35 * 86_400_000));
+  if (paid.getTime() > prevDue.getTime() + 86_400_000 / 2 && paid.getTime() <= next.getTime() + 86_400_000 / 2) {
+    return nextDateForDay(dueDay, new Date(next.getTime() + 86_400_000));
+  }
+  return next;
+}
+
 /** Días entre dos fechas contando días de calendario en Colombia (negativo = ya pasó). */
 export function daysUntil(d: Date, from = new Date()) {
   const a = bogotaYearMonth(from);

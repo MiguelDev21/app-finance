@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
-import { Trash2 } from "lucide-react";
-import { deleteTransaction } from "@/app/actions/transactions";
+import { DeleteTx } from "@/components/delete-tx";
 import { TxForm } from "@/components/tx-form";
-import { Button } from "@/components/ui/button";
+import { formatCOP } from "@/lib/money";
 import { Badge, Card, PageHeader } from "@/components/ui/card";
 import { loadCore, loadPlans, numTx } from "@/lib/data";
 import { getT } from "@/i18n/server";
@@ -34,12 +33,7 @@ export default async function MovimientoDetalle({ params }: { params: Promise<{ 
       <Card>
         <TxForm accounts={accounts} categories={categories} plans={plans} tx={tx} />
       </Card>
-      <form action={deleteTransaction}>
-        <input type="hidden" name="id" value={tx.id} />
-        <Button type="submit" variant="ghost" className="w-full text-expense">
-          <Trash2 className="size-4" /> {t.tx.deleteTx}
-        </Button>
-      </form>
+      <DeleteTx id={tx.id} summary={[formatCOP(tx.amount), tx.merchant ?? tx.description].filter(Boolean).join(" · ")} />
     </div>
   );
 }

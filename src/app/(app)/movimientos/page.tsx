@@ -42,10 +42,38 @@ export default async function Movimientos({
   const prev = m === 1 ? `${y - 1}-12` : `${y}-${m - 1}`;
   const next = m === 12 ? `${y + 1}-1` : `${y}-${m + 1}`;
   const isCurrent = y === now.year && m === now.month;
+  // Arma el enlace conservando mes, tipo y cuenta; un valor vacío quita ese filtro
   const qs = (extra: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(sp.mes ? { mes: sp.mes } : {}), ...(sp.tipo ? { tipo: sp.tipo } : {}), ...extra });
-    return `?${p.toString()}`;
+    const base: Record<string, string> = {
+      ...(sp.mes ? { mes: sp.mes } : {}),
+      ...(sp.tipo ? { tipo: sp.tipo } : {}),
+      ...(sp.cuenta ? { cuenta: sp.cuenta } : {}),
+      ...extra,
+    };
+    const p = new URLSearchParams(Object.entries(base).filter(([, v]) => v !== ""));
+    const s = p.toString();
+    return s ? `?${s}` : "?";
   };
+  // Filtro por cuenta o tarjeta: primero las que tienen movimientos este mes
+  const used = new Map<string, number>();
+  for (const tx of all) {
+    used.set(tx.account_id, (used.get(tx.account_id) ?? 0) + 1);
+    if (tx.to_account_id) used.set(tx.to_account_id, (used.get(tx.to_account_id) ?? 0) + 1);
+  }
+  const accountChips = [...accounts].sort((a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0));
+  const selected = sp.cuenta ? accounts.find((a) => a.id === sp.cuenta) : undefined;
+  // Lo que salió y entró por esa cuenta en el mes (en una tarjeta: compras vs. pagos)
+  const accountFlow = selected
+    ? all.reduce(
+        (s, tx) => {
+          if (tx.account_id === selected.id && tx.type !== "income") s.out += tx.amount;
+          if (tx.account_id === selected.id && tx.type === "income") s.in += tx.amount;
+          if (tx.to_account_id === selected.id) s.in += tx.amount;
+          return s;
+        },
+        { out: 0, in: 0 },
+      )
+    : null;
 
   const groups = groupByDay(txs, lang);
 
@@ -99,7 +127,7 @@ export default async function Movimientos({
         })}
         <Link
           replace
-          href={qs({ revisar: "1" })}
+          href={qs({ revisar: "1", tipo: "" })}
           className={cn(
             "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold",
             sp.revisar ? "border-debt bg-debt text-white" : "border-border bg-surface text-muted",
@@ -108,6 +136,43 @@ export default async function Movimientos({
           {t.tx.toReview}
         </Link>
       </div>
+
+      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+        <Link
+          replace
+          href={qs({ cuenta: "" })}
+          className={cn(
+            "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold",
+            !sp.cuenta ? "border-brand bg-brand text-brand-ink" : "border-border bg-surface text-muted",
+          )}
+        >
+          {t.tx.allAccounts}
+        </Link>
+        {accountChips.map((a) => {
+          const active = sp.cuenta === a.id;
+          return (
+            <Link
+              key={a.id}
+              replace
+              href={qs({ cuenta: a.id })}
+              className={cn(
+                "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold",
+                active ? "border-brand bg-brand text-brand-ink" : "border-border bg-surface text-muted",
+              )}
+            >
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: a.color ?? "var(--muted)" }} />
+              {a.name}
+            </Link>
+          );
+        })}
+      </div>
+
+      {selected && accountFlow && (
+        <div className="mb-4 grid grid-cols-2 gap-3">
+          <Stat label={`${t.tx.accountOut} · ${selected.name}`} value={accountFlow.out} />
+          <Stat label={`${t.tx.accountIn} · ${selected.name}`} value={accountFlow.in} className="text-income" />
+        </div>
+      )}
 
       {txs.length === 0 ? (
         <EmptyState title={t.tx.emptyTitle} text={t.tx.emptyText} />

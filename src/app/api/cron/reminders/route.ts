@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { lastDebtPayments } from "@/lib/card-paid";
 import { getDict, isLang } from "@/i18n";
 import { numAccount } from "@/lib/data";
 import { billPeriodsSince, periodKey } from "@/lib/dates";
@@ -57,6 +58,7 @@ export async function GET(req: Request) {
         prefs.remindDays,
         { card: t.home.cardPayment, installment: t.home.installment, bill: t.bills.label },
         bills,
+        await lastDebtPayments(db, userId),
       ).filter((u) => u.inDays === prefs.remindDays || u.inDays === 0 || (u.kind === "bill" && u.inDays === -1));
 
       if (!items.length) continue;
