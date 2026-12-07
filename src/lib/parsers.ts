@@ -22,6 +22,8 @@ export interface ParsedMessage {
   recipient?: string | null;
   /** Últimos 4 de la cuenta destino ("a la cuenta *3232365263" → "5263"). Si es tuya, es un movimiento entre cuentas. */
   destLast4?: string | null;
+  /** Aviso de la tarjeta que RECIBE un pago ("Recibimos tu pago por $200.000"): es la otra mitad de un pago de deuda. */
+  cardPaid?: boolean;
   ruleId: string | null;
   confidence: "high" | "low";
 }
@@ -58,9 +60,35 @@ const STRONG_PAST =
 const PROMO_WORDS =
   /(promo|oferta|descuento|\bgana|sorteo|particip|aprovecha|descubre|conoce|invita|refer|pre-?aprobad|solic[ií]ta|disponible para ti|cupo|beneficio|cashback|regal|black friday|actualiza|encuesta|califica|nuevo|nueva|ahorra|inv[ií]erte|tasa|hasta \$)/i;
 
+// Compras o pagos que NO pasaron: "tu compra … no fue exitosa", "transacción rechazada/declinada"
+const DECLINED_RE =
+  /(no fue exitos|no fue aprobad|no se pudo (realizar|procesar|completar)|no se realiz[oó]|rechazad|declinad|fallid|no se afect[oó]|fondos insuficientes|saldo insuficiente|transacci[oó]n (no exitosa|cancelada|reversada))/i;
+export function isDeclined(text: string) {
+  return DECLINED_RE.test(text.replace(/\s+/g, " "));
+}
+
+// La tarjeta avisa que recibió un pago: "¡Bravo! Pagaste tu tarjeta de crédito · Recibimos tu pago por $200.000,00"
+const CARD_PAID_RE =
+  /(recibimos tu pago|pagaste tu tarjeta|ya entr[oó] tu pago|abono a tu tarjeta|tu pago (fue|ha sido|qued[oó]) (recibido|aplicado|registrado)|pago (recibido|aplicado|exitoso) (a|de|en) tu (tarjeta|cr[eé]dito|tc))/i;
+export function isCardPaymentReceived(text: string) {
+  return CARD_PAID_RE.test(text.replace(/\s+/g, " "));
+}
+
+// "a NU COMPANIA DE FINANCIAMIENTO", "a ADDI", "a Banco Falabella Tarjeta": el destino es quien te prestó
+const LENDER_WORDS = /(financiamiento|financiera|tarjeta|cr[eé]dito|\btc\b|compa[nñ][ií]a|s\.?a\.?s?\b|cuota)/i;
+const PURE_LENDERS = new Set(["addi", "sistecredito"]);
+/** Si el destinatario de un pago es una entidad que presta (tarjeta/crédito), devuelve su id. */
+export function lenderOf(name: string | null | undefined) {
+  if (!name) return null;
+  const inst = detectInstitution(name);
+  if (!inst) return null;
+  return PURE_LENDERS.has(inst) || LENDER_WORDS.test(name) ? inst : null;
+}
+
 /** true si el texto parece un movimiento real (no publicidad, códigos ni avisos generales). */
 export function looksLikeMovement(text: string) {
   const clean = text.replace(/\s+/g, " ");
+  if (DECLINED_RE.test(clean)) return false; // no pasó: no hay nada que registrar
   if (!/\d/.test(clean)) return false; // sin números no hay monto
   if (!MOVE_WORDS.test(clean)) return false;
   // Si trae palabras de publicidad, solo cuenta si además dice claramente que ya pasó
@@ -69,11 +97,11 @@ export function looksLikeMovement(text: string) {
 }
 
 // $ 12.500 | $12,500.00 | COP 12.500 | 12.500 pesos
-const AMOUNT_RE = /(?:\$|cop|col\$)\s*([\d.,]+)|([\d.,]{3,})\s*(?:pesos|cop)\b/i;
+const AMOUNT_RE = /(?:\$|cop|col\$)\s*(\d[\d.,]*\d|\d)|(\d[\d.,]{1,}\d)\s*(?:pesos|cop)\b/i;
 // "a la cuenta *3232365263", "a la cta 1234", "al Nequi 3001234567", "a la llave 300…"
 const DEST_RE = /\ba(?:l| la| tu)?\s+(?:cuenta|cta|nequi|daviplata|llave|celular|tarjeta)(?:\s+de\s+(?:ahorros|cr[eé]dito))?(?:\s+(?:no\.?|n[uú]mero))?\s*[*:#]?\s*(\d{4,})/i;
 // "desde tu cuenta *3212" (la de origen manda sobre cualquier otro *1234)
-const FROM_RE = /desde\s+(?:tu|su)\s+(?:cuenta|cta|tarjeta|t\.?\s?deb|t\.?\s?cred)[^*\d]{0,12}\*?\s*(\d{4})\b/i;
+const FROM_RE = /desde\s+(?:tu|su)\s+(?:cuenta|cta|producto|tarjeta|t\.?\s?deb|t\.?\s?cred)[^*\d]{0,12}\*?\s*(\d{4})\b/i;
 const LAST4_RE = /(?:\*|terminad[ao] en|final(?:izada)? en|x{2,}|\.{3})\s*(\d{4})\b/i;
 // "en RAPPI COLOMBIA el ..." | "a JUAN PEREZ por ..." | "de MARIA LOPEZ." | "en: EXITO"
 const MERCHANT_RE =
@@ -173,6 +201,7 @@ export function parseMessage(text: string, rules: ParseRule[] = []): ParsedMessa
     recipient: income ? null : (clean.match(RECIPIENT_RE)?.[1]?.trim() ?? null),
     isCredit: /tarjeta de cr[eé]dito|\btc\b|cr[eé]dito/i.test(clean),
     withdrawal,
+    cardPaid: CARD_PAID_RE.test(clean),
     ruleId: null,
     // El parser genérico nunca es "seguro": todo lo que lee queda para revisar,
     // salvo que traiga monto, tipo claro y comercio.

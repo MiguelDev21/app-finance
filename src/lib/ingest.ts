@@ -5,7 +5,7 @@ import { ensureCashAccount } from "@/lib/cash";
 import { guessCategory } from "@/lib/categorize";
 import { numAccount } from "@/lib/data";
 import { formatCOP, parseAmount } from "@/lib/money";
-import { parseMessage, looksLikeMovement, detectInstitution, isOwnName } from "@/lib/parsers";
+import { parseMessage, looksLikeMovement, detectInstitution, isOwnName, isDeclined, lenderOf } from "@/lib/parsers";
 import { parseSpoken } from "@/lib/spoken";
 import { catName, getDict, isLang } from "@/i18n";
 import { monthRange } from "@/lib/dates";
@@ -146,6 +146,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   let confident = true;
   let walletCard: string | null = null;
   let siriDirect = false;
+  /** La tarjeta que avisa que recibió un pago (la otra mitad de un "pagar deuda") */
+  let cardPaidTo: Account | undefined;
 
   if (p.kind === "wallet") {
     source = "wallet";
@@ -181,6 +183,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     raw = [p.title, p.text].filter(Boolean).join("\n");
     // Corrido a mano (sin mensaje): no se crea un pendiente vacío
     if (!raw.trim()) return { ok: false, status: 400, message: t.ingest.emptyText };
+    // Compra rechazada o que no pasó ("no fue exitosa, el cupo … no se afectó"): no hay nada que registrar
+    if (isDeclined(raw)) return { ok: true, status: 200, message: "", ignored: true };
     const parsed = parseMessage(`${p.sender ?? ""} ${raw}`, (ruleRows ?? []) as ParseRule[]);
     // Publicidad, códigos de seguridad, avisos generales: se ignoran en silencio
     // (message vacío → el atajo no muestra nada). Las reglas propias siempre cuentan.
@@ -218,6 +222,25 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
         merchant = null;
       }
     }
+    // ¿Le pagaste a quien te presta? ("Pagaste $200.000 a NU COMPANIA DE FINANCIAMIENTO desde tu producto *3212")
+    // Si tienes una tarjeta o crédito de esa entidad, es un abono a esa deuda, no un gasto.
+    if (type === "expense" && !ownTarget && !/compra/i.test(raw) && /(pag|abon|transfer)/i.test(raw)) {
+      const lender = lenderOf(merchant) ?? lenderOf(parsed.recipient) ?? null;
+      const debts = accounts.filter((a) => a.institution_id === lender && isDebt(a.type) && a.id !== account?.id);
+      const debt = debts.find((a) => a.type === "credit_card") ?? debts[0];
+      if (lender && debt) {
+        ownTarget = debt;
+        type = "debt_payment";
+        merchant = null;
+      }
+    }
+    // La tarjeta avisa que recibió tu pago ("Recibimos tu pago por $200.000"): es la otra mitad de un pago de deuda
+    if (parsed.cardPaid) {
+      const inst = appInstitution ?? parsed.institutionId;
+      const debts = accounts.filter((a) => a.institution_id === inst && isDebt(a.type));
+      cardPaidTo = debts.find((a) => a.type === "credit_card") ?? debts[0];
+      if (!cardPaidTo) return { ok: true, status: 200, message: "", ignored: true };
+    }
     // ¿La cuenta destino es tuya? (sus últimos 4 coinciden con una de tus cuentas)
     // → movimiento entre cuentas (o pago de una deuda), no un gasto.
     if (type === "expense" && parsed.destLast4) {
@@ -239,6 +262,57 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
       }
     );
   }
+  // ───── Aviso de "recibimos tu pago" de la tarjeta: se cruza con el pago que hizo tu banco
+  if (cardPaidTo) {
+    const from = new Date(occurred_at.getTime() - DEDUPE_MINUTES * 3 * 60_000).toISOString();
+    const to = new Date(occurred_at.getTime() + DEDUPE_MINUTES * 3 * 60_000).toISOString();
+    // 1) El banco ya lo registró como pago de esta deuda → ya estaba
+    const { data: paid } = await db
+      .from("transactions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("type", "debt_payment")
+      .eq("to_account_id", cardPaidTo.id)
+      .eq("amount", amount)
+      .gte("occurred_at", from)
+      .lte("occurred_at", to)
+      .limit(1);
+    if (paid && paid.length) {
+      return { ok: true, status: 200, duplicate: true, id: paid[0].id, message: t.ingest.duplicate(formatCOP(amount)) };
+    }
+    // 2) El banco lo registró como gasto (p. ej. antes de tener la tarjeta) → se convierte en pago de la deuda
+    const { data: asExpense } = await db
+      .from("transactions")
+      .select("id, account_id")
+      .eq("user_id", userId)
+      .eq("type", "expense")
+      .eq("amount", amount)
+      .neq("account_id", cardPaidTo.id)
+      .in("source", ["sms", "notification", "wallet"])
+      .gte("occurred_at", from)
+      .lte("occurred_at", to)
+      .limit(1);
+    if (asExpense && asExpense.length) {
+      await db
+        .from("transactions")
+        .update({ type: "debt_payment", to_account_id: cardPaidTo.id, category_id: null, merchant: null, needs_review: false })
+        .eq("id", asExpense[0].id)
+        .eq("user_id", userId);
+      const fromName = accounts.find((a) => a.id === asExpense[0].account_id)?.name ?? "";
+      return { ok: true, status: 200, id: asExpense[0].id, message: t.ingest.paidDebt(formatCOP(amount), fromName, cardPaidTo.name) };
+    }
+    // 3) Aún no llega el aviso del banco: queda en Pendientes para elegir de qué cuenta salió.
+    //    Si luego llega el SMS del banco, ese pendiente se cierra solo.
+    return (
+      (await toInbox({ reason: "card_payment", source, amount, type: "expense", note: t.ingest.cardPaidPending(cardPaidTo.name), raw })) ?? {
+        ok: true,
+        status: 200,
+        message: "",
+        ignored: true,
+      }
+    );
+  }
+
   const resolvedAccount = account; // antes de usar la cuenta por defecto
   account ??= fallback;
   if (!account) {
@@ -385,9 +459,25 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
       }
     );
   }
+  // Pago de deuda: si la tarjeta ya había avisado "recibimos tu pago", ese pendiente se cierra
+  if (type === "debt_payment" && ownTarget) {
+    const from = new Date(occurred_at.getTime() - DEDUPE_MINUTES * 3 * 60_000).toISOString();
+    const to = new Date(occurred_at.getTime() + DEDUPE_MINUTES * 3 * 60_000).toISOString();
+    await db
+      .from("inbox_items")
+      .update({ status: "done", transaction_id: data.id })
+      .eq("user_id", userId)
+      .eq("status", "pending")
+      .eq("reason", "card_payment")
+      .eq("amount", amount)
+      .gte("occurred_at", from)
+      .lte("occurred_at", to);
+  }
   const label = type === "income" ? t.ingest.income : t.ingest.expense;
   const message =
-    ownTarget
+    type === "debt_payment" && ownTarget
+      ? t.ingest.paidDebt(formatCOP(amount), account.name, ownTarget.name)
+      : ownTarget
       ? t.ingest.moved(formatCOP(amount), account.name, ownTarget.name)
       : type === "transfer"
       ? t.cash.ingested(formatCOP(amount), account.name)

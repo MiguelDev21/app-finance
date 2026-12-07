@@ -688,6 +688,8 @@ export const en: Dict = {
     emptyText: "The message text didn't arrive. That's normal if you ran it by hand: the automation sends it when the SMS arrives.",
     moved: (amount: string, from: string, to: string) => `Moved ${amount} · ${from} → ${to}`,
     duplicate: (a: string) => `Already logged: ${a}`,
+    paidDebt: (amount: string, from: string, to: string) => `Debt payment ${amount} · ${from} → ${to}`,
+    cardPaidPending: (card: string) => `Payment to ${card}: which account did you pay from?`,
     noAccount: "Create an account in Pila first",
     noAmount: "No amount found in the message",
     invalidAmount: "Invalid amount",
