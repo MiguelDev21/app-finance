@@ -39,6 +39,9 @@ export interface IngestResult {
 }
 
 const DEDUPE_MINUTES = 20;
+/** Avisos que suenan a mover plata (transferencias, llaves, Bre-B), no a una compra */
+const TRANSFER_LIKE = /(transfer|enviaste|te envi|env[ií]o|te lleg|recibiste|llave|bre-?b|consignaci|abono a tu cuenta|desde tu (cuenta|producto)|a tu cuenta|en tu cuenta)/i;
+const PURCHASE_LIKE = /(compra|compraste|pagaste en|pago en|pse|factura)/i;
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
 /**
@@ -348,6 +351,48 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     }
     description ??= t.cash.atmNote;
     merchant = null;
+  }
+
+  // ───── Cruce entre tus propias cuentas ─────
+  // Si a la misma hora SALE plata de una cuenta tuya y ENTRA el mismo monto a otra cuenta tuya,
+  // es un movimiento entre tus cuentas (p. ej. Bancolombia → Nu por llave/Bre-B), no un gasto + un ingreso.
+  // Funciona sin importar qué aviso llegue primero.
+  if ((source === "sms" || source === "notification") && (type === "expense" || type === "income") && !ownTarget) {
+    const from = new Date(occurred_at.getTime() - DEDUPE_MINUTES * 60_000).toISOString();
+    const to = new Date(occurred_at.getTime() + DEDUPE_MINUTES * 60_000).toISOString();
+    const other = type === "expense" ? "income" : "expense";
+    const { data: cands } = await db
+      .from("transactions")
+      .select("id, account_id, raw, merchant")
+      .eq("user_id", userId)
+      .eq("type", other)
+      .eq("amount", amount)
+      .neq("account_id", account.id)
+      .in("source", ["sms", "notification"])
+      .gte("occurred_at", from)
+      .lte("occurred_at", to)
+      .order("occurred_at", { ascending: false })
+      .limit(5);
+    const mine = new Set(accounts.filter((a) => !isDebt(a.type)).map((a) => a.id));
+    // La salida tiene que verse como transferencia (no como compra), o ir a tu propio nombre
+    const looksTransfer = (txt: string | null, who: string | null) =>
+      (!!txt && TRANSFER_LIKE.test(txt) && !PURCHASE_LIKE.test(txt)) || isOwnName(who, profile?.full_name);
+    const outSide = type === "expense" ? looksTransfer(raw, merchant) : true;
+    const match = (cands ?? []).find(
+      (c) => mine.has(c.account_id) && mine.has(account!.id) && outSide && (type === "income" ? looksTransfer(c.raw, c.merchant) : true),
+    );
+    if (match) {
+      const fromId = type === "expense" ? account.id : match.account_id;
+      const toId = type === "expense" ? match.account_id : account.id;
+      await db
+        .from("transactions")
+        .update({ type: "transfer", account_id: fromId, to_account_id: toId, category_id: null, merchant: null, needs_review: false })
+        .eq("id", match.id)
+        .eq("user_id", userId);
+      const fromName = accounts.find((a) => a.id === fromId)?.name ?? "";
+      const toName = accounts.find((a) => a.id === toId)?.name ?? "";
+      return { ok: true, status: 200, id: match.id, message: t.ingest.moved(formatCOP(amount), fromName, toName) };
+    }
   }
 
   // Plata que te mandaste tú mismo: el aviso de la cuenta que RECIBE no es un ingreso nuevo,

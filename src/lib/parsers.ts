@@ -61,8 +61,26 @@ const PROMO_WORDS =
   /(promo|oferta|descuento|\bgana|sorteo|particip|aprovecha|descubre|conoce|invita|refer|pre-?aprobad|solic[ií]ta|disponible para ti|cupo|beneficio|cashback|regal|black friday|actualiza|encuesta|califica|nuevo|nueva|ahorra|inv[ií]erte|tasa|hasta \$)/i;
 
 // Compras o pagos que NO pasaron: "tu compra … no fue exitosa", "transacción rechazada/declinada"
-const DECLINED_RE =
-  /(no fue exitos|no fue aprobad|no se pudo (realizar|procesar|completar)|no se realiz[oó]|rechazad|declinad|fallid|no se afect[oó]|fondos insuficientes|saldo insuficiente|transacci[oó]n (no exitosa|cancelada|reversada))/i;
+const DECLINED_RE = new RegExp(
+  [
+    "no fue (exitos|aprobad|posible)",
+    "no (se )?(pudo|pudimos|logramos|alcanzamos)( hacer| realizar| procesar| completar| cobrar| debitar| aplicar)?",
+    "no se realiz[oó]",
+    "rechaz(o|ó|ad[oa]|amos)",
+    "declin(o|ó|ad[oa])",
+    "fallid[oa]",
+    "no se afect[oó]",
+    "(fondos|saldo) insuficiente",
+    "falt(an|a de|aron) (fondos|saldo|plata|dinero)",
+    "sin (fondos|saldo) suficiente",
+    "no ten[ií]as (fondos|saldo|plata|dinero)",
+    "vuelve a intentar(lo)?( el pago| la compra)?",
+    "intenta(lo)? (de nuevo|nuevamente)",
+    "transacci[oó]n (no exitosa|cancelada|reversada|anulada)",
+    "(cobro|pago|compra|d[eé]bito) (no exitos|fallid|rechazad|declinad|no realizad|no aplicad)",
+  ].join("|"),
+  "i",
+);
 export function isDeclined(text: string) {
   return DECLINED_RE.test(text.replace(/\s+/g, " "));
 }
@@ -97,6 +115,8 @@ export function looksLikeMovement(text: string) {
 }
 
 // $ 12.500 | $12,500.00 | COP 12.500 | 12.500 pesos
+const AMOUNT_BARE_RE =
+  /(?:recibiste|enviaste|transferiste|pagaste|compraste|retiraste|te (?:lleg[oó]|enviaron|consignaron)|por|de)\s+(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+[.,]\d{2})(?!\d)/i;
 const AMOUNT_RE = /(?:\$|cop|col\$)\s*(\d[\d.,]*\d|\d)|(\d[\d.,]{1,}\d)\s*(?:pesos|cop)\b/i;
 // "a la cuenta *3232365263", "a la cta 1234", "al Nequi 3001234567", "a la llave 300…"
 const DEST_RE = /\ba(?:l| la| tu)?\s+(?:cuenta|cta|nequi|daviplata|llave|celular|tarjeta)(?:\s+de\s+(?:ahorros|cr[eé]dito))?(?:\s+(?:no\.?|n[uú]mero))?\s*[*:#]?\s*(\d{4,})/i;
@@ -174,7 +194,9 @@ export function parseMessage(text: string, rules: ParseRule[] = []): ParsedMessa
   }
 
   const am = clean.match(AMOUNT_RE);
-  const amount = parseAmount(am?.[1] ?? am?.[2] ?? "");
+  // Sin signo de pesos ("Recibiste 70.000,00 en tu cuenta"): solo si trae miles o decimales, para no tomar fechas u horas
+  const bare = am ? null : clean.match(AMOUNT_BARE_RE);
+  const amount = parseAmount(am?.[1] ?? am?.[2] ?? bare?.[1] ?? "");
   if (!amount) return null;
 
   const income = INCOME_WORDS.test(clean);
