@@ -190,7 +190,7 @@ npm run dev                  # → http://localhost:3000
 ```
 
 1. Crea un proyecto en **[Supabase](https://supabase.com)**.
-2. En **SQL Editor** ejecuta, en orden, las migraciones de `supabase/migrations`, de `0001_init.sql` a `0013_agente_ia.sql` (incluye efectivo, inversiones y frecuencias, la categoría Transferencias, tiempo real, palabras clave, cargos de tarjeta y el registro de aceptación de la política de datos).
+2. En **SQL Editor** ejecuta, en orden, las migraciones de `supabase/migrations`, de `0001_init.sql` a `0014_agente_conversacion.sql` (incluye efectivo, inversiones y frecuencias, la categoría Transferencias, tiempo real, palabras clave, cargos de tarjeta y el registro de aceptación de la política de datos).
 3. Activa **Google** en *Authentication → Providers* (opcional: el enlace por correo funciona sin configurar nada).
 4. Despliega en **[Vercel](https://vercel.com)** con las mismas variables. Los recordatorios y los cargos de tarjeta corren con un cron diario (`vercel.json`).
 

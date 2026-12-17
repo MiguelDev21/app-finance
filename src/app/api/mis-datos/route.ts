@@ -19,6 +19,7 @@ const TABLAS: [string, string][] = [
   ["pendientes", "inbox_items"],
   ["reglas_de_lectura", "parse_rules"],
   ["tarjetas_wallet", "wallet_cards"],
+  ["conversacion_con_tu_agente", "agent_messages"],
 ];
 
 export async function GET() {

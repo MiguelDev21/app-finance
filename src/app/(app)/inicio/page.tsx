@@ -16,6 +16,12 @@ import { isDebt } from "@/lib/types";
 import { catName } from "@/i18n";
 import { Rich } from "@/i18n/rich";
 import { getT } from "@/i18n/server";
+import { AgentCard } from "@/components/agent/agent-card";
+import { aiAvailable } from "@/lib/ai/llm";
+import { agentAlerts } from "@/lib/ai/alerts";
+import { todayCO } from "@/lib/ai/assistant";
+
+export const maxDuration = 60;
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -69,6 +75,18 @@ export default async function Inicio() {
   const debtAccounts = accounts.filter((a) => isDebt(a.type) && a.balance > 0);
   const review = await pendingCount();
   const firstName = profile.full_name?.split(" ")[0];
+  const { data: tipRow } = await supabase.from("agent_messages").select("content").eq("kind", "tip").eq("day", todayCO()).maybeSingle();
+  const aiOn = (profile as { ai_enabled?: boolean }).ai_enabled !== false && aiAvailable();
+  const alerts = agentAlerts(
+    upcoming.map((u) => ({
+      label: u.label,
+      amountText: u.amount ? formatCOP(u.amount) : "",
+      inDays: u.inDays,
+      inDaysText: u.inDays < 0 ? t.bills.overdue : t.common.inDays(u.inDays),
+      kind: u.kind,
+    })),
+    0, // Pendientes ya tiene su propio aviso en el inicio
+  );
 
   return (
     <div className="space-y-5">
@@ -76,6 +94,8 @@ export default async function Inicio() {
         <p className="text-sm text-muted">{t.home.hello(firstName)}</p>
         <h1 className="text-2xl font-extrabold capitalize tracking-tight lg:text-3xl">{monthName(new Date(), lang)}</h1>
       </div>
+
+      <AgentCard initialTip={(tipRow?.content as string) ?? null} alerts={alerts} aiOn={aiOn} />
 
       {review > 0 && (
         <Link href="/pendientes" className="flex items-center gap-3 rounded-2xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm">

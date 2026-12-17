@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, CreditCard, Home, Inbox, PieChart, Plus, Settings, TrendingUp, Wallet } from "lucide-react";
+import { ArrowLeftRight, CreditCard, Home, Inbox, PieChart, Plus, Settings, Sparkles, TrendingUp, Wallet } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -43,6 +43,15 @@ export function Sidebar({ name, pending = 0 }: { name: string; pending?: number 
         className="mt-8 flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand font-semibold text-brand-ink hover:brightness-95"
       >
         <Plus className="size-5" /> {t.nav.register}
+      </SectionLink>
+      <SectionLink
+        href="/agente"
+        className={cn(
+          "mt-2 flex h-11 items-center gap-3 rounded-2xl border px-3 text-sm font-semibold transition",
+          isActive(path, "/agente") ? "border-brand bg-brand/15 text-text" : "border-brand/40 text-text hover:bg-brand/10",
+        )}
+      >
+        <Sparkles className="size-5 text-brand" /> {t.agent.nav}
       </SectionLink>
       <nav className="mt-6 flex flex-1 flex-col gap-1">
         {NAV.map(({ href, key, Icon }) => {
@@ -191,6 +200,9 @@ export function MobileTop({ pending = 0 }: { pending?: number }) {
           <Logo className="scale-90 origin-left" />
         </TabLink>
         <div className="flex items-center gap-1">
+          <SectionLink href="/agente" className={top("/agente")} aria-label={t.agent.nav}>
+            <Sparkles className="size-5" />
+          </SectionLink>
           <SectionLink href="/pendientes" className={top("/pendientes")} aria-label={t.inbox.nav}>
             <Inbox className="size-5" />
             {pending > 0 && (

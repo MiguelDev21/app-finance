@@ -96,6 +96,11 @@ export default function Privacidad() {
           decidir si son un gasto, un ingreso, un movimiento entre tus cuentas, el pago de una deuda o de un pago fijo, y evitar
           duplicados. Puedes apagarlo cuando quieras en <em>Ajustes</em>; en ese caso Pila usa solo reglas automáticas.
         </li>
+        <li>
+          Con el mismo Asistente activado, que tu <strong>agente de Pila</strong> te dé un consejo diario y responda las preguntas que le
+          hagas en el chat, usando un resumen de tus finanzas en la app. La conversación se guarda en tu cuenta para que el agente
+          tenga contexto; puedes borrarla desde el chat y apagar el consejo diario en <em>Ajustes</em>.
+        </li>
         <li>Enviarte notificaciones que tú activas (registro de un movimiento, recordatorios de pagos, alertas de presupuesto).</li>
         <li>Darte soporte, atender tus peticiones y mejorar el funcionamiento de la app (corrección de errores).</li>
         <li>Cumplir obligaciones legales y atender requerimientos de autoridades competentes.</li>
@@ -130,8 +135,10 @@ export default function Privacidad() {
           <strong>Groq</strong> (con modelos abiertos como gpt-oss) y, solo cuando su cupo gratis se agota, uno de estos respaldos:
           GitHub Models (Microsoft), Cerebras, Mistral u OpenRouter. Recibe el texto del aviso y un resumen de tu cuenta en Pila (nombres
           y tipos de tus cuentas, últimos 4 dígitos si los registraste, categorías, pagos fijos y cuotas pendientes y movimientos de
-          las últimas horas) para devolver una decisión. No recibe tu correo, tu salario ni tus saldos. Se usan configurados para que no
-          entrenen modelos con estos datos.
+          las últimas horas) para devolver una decisión. Para el consejo diario y el chat con tu agente recibe además un resumen de tus
+          finanzas: saldos de tus cuentas y deudas, ingreso mensual que registraste, gastos del mes por categoría y comercio,
+          presupuestos, próximos pagos, últimos movimientos, tu primer nombre y lo que escribas en el chat. Nunca recibe tu correo,
+          tus contraseñas ni números completos de tarjetas o cuentas. Se usan configurados para que no entrenen modelos con estos datos.
         </li>
         <li>
           <strong>Apple, Google y Mozilla</strong>: servicios de notificaciones push de tu dispositivo o navegador, que solo reciben el

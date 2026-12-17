@@ -12,6 +12,7 @@ import { LanguageSwitch } from "./language-switch";
 import { ProfileForm } from "./profile-form";
 import { TusDatos } from "./tus-datos";
 import { AiToggle } from "./ai-toggle";
+import { TipsToggle } from "./tips-toggle";
 import { aiAvailable } from "@/lib/ai/agent";
 import { formatDateTime } from "@/lib/dates";
 
@@ -94,6 +95,7 @@ export default async function Ajustes() {
 
       <Card className="p-2">
         <AiToggle initial={(profile as { ai_enabled?: boolean }).ai_enabled !== false} available={aiAvailable()} />
+        <TipsToggle initial={(profile as { notify_tips?: boolean }).notify_tips !== false} />
       </Card>
 
       <Card>

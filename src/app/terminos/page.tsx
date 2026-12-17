@@ -36,8 +36,10 @@ export default function Terminos() {
 
       <h3>Asistente con inteligencia artificial</h3>
       <p>
-        Si lo activas, un modelo de IA ayuda a clasificar los avisos de tus bancos. Puede equivocarse: revisa tus movimientos y
-        corrígelos cuando haga falta. Puedes apagarlo en cualquier momento desde <em>Ajustes</em>.
+        Si lo activas, un modelo de IA ayuda a clasificar los avisos de tus bancos y tu agente de Pila te da consejos y responde tus
+        preguntas con base en tus datos. Puede equivocarse: revisa tus movimientos y corrígelos cuando haga falta. Sus consejos son
+        orientativos y educativos, no son asesoría financiera, tributaria ni de inversión profesional; las decisiones sobre tu plata
+        son tuyas. Puedes apagarlo en cualquier momento desde <em>Ajustes</em>.
       </p>
 
       <h2>2. Proyecto en desarrollo y gratuito</h2>
