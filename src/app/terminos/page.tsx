@@ -34,6 +34,12 @@ export default function Terminos() {
         </li>
       </ul>
 
+      <h3>Asistente con inteligencia artificial</h3>
+      <p>
+        Si lo activas, un modelo de IA ayuda a clasificar los avisos de tus bancos. Puede equivocarse: revisa tus movimientos y
+        corrígelos cuando haga falta. Puedes apagarlo en cualquier momento desde <em>Ajustes</em>.
+      </p>
+
       <h2>2. Proyecto en desarrollo y gratuito</h2>
       <p>
         Pila es un proyecto personal, nuevo y en constante mejora. Se ofrece <strong>gratis</strong> y “tal como está”: puede tener

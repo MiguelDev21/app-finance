@@ -418,6 +418,14 @@ export const es = {
     institutions: "Tus bancos y billeteras",
     institutionsSub: "Qué tan pendiente debe estar Pila de cada una",
     signOut: "Cerrar sesión",
+    ai: {
+      title: "Asistente con IA",
+      on: "Activado: entiende los avisos de tus bancos y los acomoda donde van (entre tus cuentas, pagos de deudas, pagos fijos).",
+      off: "Apagado: Pila usa solo sus reglas para leer los avisos.",
+      noKey: "Falta configurar la llave de IA en el servidor (GROQ_API_KEY). Mientras tanto se usan las reglas.",
+      privacy:
+        "Para decidir, el asistente recibe el texto del aviso y un resumen de tu cuenta (nombres de cuentas, pagos fijos, deudas y movimientos de las últimas horas). Lo procesa el proveedor de IA (Groq o un respaldo si se agota) y no se usa para entrenar modelos.",
+    },
     data: {
       title: "Tus datos",
       sub: "Tu información es tuya: consúltala, descárgala o elimínala cuando quieras.",
@@ -709,6 +717,7 @@ export const es = {
     emptyText: "No llegó el texto del mensaje. Si lo corriste a mano es normal: la automatización lo envía sola cuando llega el SMS.",
     moved: (amount: string, from: string, to: string) => `Movimiento ${amount} · ${from} → ${to}`,
     duplicate: (a: string) => `Ya estaba registrado: ${a}`,
+    billPaid: "Pago fijo",
     paidDebt: (amount: string, from: string, to: string) => `Pago de deuda ${amount} · ${from} → ${to}`,
     cardPaidPending: (card: string) => `Pago a ${card}: ¿desde qué cuenta lo hiciste?`,
     noAccount: "Primero crea una cuenta en Pila",

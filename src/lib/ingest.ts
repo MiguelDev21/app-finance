@@ -7,6 +7,7 @@ import { numAccount } from "@/lib/data";
 import { formatCOP, parseAmount } from "@/lib/money";
 import { parseMessage, looksLikeMovement, detectInstitution, isOwnName, isDeclined, lenderOf } from "@/lib/parsers";
 import { parseSpoken } from "@/lib/spoken";
+import { aiAvailable, askAgent, type AgentResult } from "@/lib/ai/agent";
 import { catName, getDict, isLang } from "@/i18n";
 import { monthRange } from "@/lib/dates";
 import { notifyPrefs, sendPush } from "@/lib/push";
@@ -69,7 +70,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   const [{ data: accRows }, { data: catRows }, { data: profile }, { data: ruleRows }] = await Promise.all([
     db.from("accounts").select("*").eq("user_id", userId).eq("is_archived", false),
     db.from("categories").select("*").eq("user_id", userId),
-    db.from("profiles").select("default_account_id, full_name").eq("id", userId).single(),
+    db.from("profiles").select("*").eq("id", userId).single(),
     db.from("parse_rules").select("*").eq("user_id", userId).eq("is_active", true),
   ]);
   const accounts = (accRows ?? []).map(numAccount);
@@ -151,6 +152,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   let siriDirect = false;
   /** La tarjeta que avisa que recibió un pago (la otra mitad de un "pagar deuda") */
   let cardPaidTo: Account | undefined;
+  /** Lo que decidió el agente de IA (si está activo) */
+  let ai: AgentResult | null = null;
 
   if (p.kind === "wallet") {
     source = "wallet";
@@ -188,6 +191,37 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
     if (!raw.trim()) return { ok: false, status: 400, message: t.ingest.emptyText };
     // Compra rechazada o que no pasó ("no fue exitosa, el cupo … no se afectó"): no hay nada que registrar
     if (isDeclined(raw)) return { ok: true, status: 200, message: "", ignored: true };
+
+    // ───── Agente con IA: entiende el aviso con el contexto de tu cuenta (cuentas, deudas, pagos fijos, recientes)
+    if (aiAvailable() && (profile as { ai_enabled?: boolean } | null)?.ai_enabled !== false) {
+      ai = await askAgent(
+        db,
+        userId,
+        { text: raw, app: p.sender ?? null, kind: p.kind, when: occurred_at },
+        { accounts, categories, fullName: profile?.full_name ?? null },
+      );
+    }
+    if (ai?.action === "ignorar") return { ok: true, status: 200, message: "", ignored: true };
+    if (ai?.action === "unir" && ai.mergeWith) {
+      const merged = await mergeWithExisting(db, userId, ai, accounts, t);
+      if (merged) return merged;
+      ai = null; // no se pudo unir: siguen las reglas
+    }
+    if (ai && ai.action !== "unir" && ai.amount) {
+      amount = ai.amount;
+      account = ai.account;
+      merchant = ai.merchant;
+      confident = ai.confidence >= 0.7 && !!ai.account;
+      type =
+        ai.action === "ingreso" ? "income" : ai.action === "mover" ? "transfer" : ai.action === "pagar_deuda" ? "debt_payment" : "expense";
+      if (ai.target && (ai.action === "mover" || ai.action === "pagar_deuda")) {
+        ownTarget = ai.target;
+        merchant = null;
+      }
+      if (ai.action === "mover" && !ai.target) merchant = null; // retiro → efectivo (más abajo)
+      if (ai.action === "pago_fijo" && ai.bill) merchant = ai.bill.name;
+    } else {
+    ai = null;
     const parsed = parseMessage(`${p.sender ?? ""} ${raw}`, (ruleRows ?? []) as ParseRule[]);
     // Publicidad, códigos de seguridad, avisos generales: se ignoran en silencio
     // (message vacío → el atajo no muestra nada). Las reglas propias siempre cuentan.
@@ -253,6 +287,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
         type = isDebt(own.type) ? "debt_payment" : "transfer";
         merchant = null;
       }
+    }
     }
   }
 
@@ -462,7 +497,10 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   }
 
   const kind = type === "income" ? "income" : "expense";
-  let category_id = type === "transfer" || type === "debt_payment" ? null : guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, kind);
+  let category_id =
+    type === "transfer" || type === "debt_payment"
+      ? null
+      : (ai?.bill?.category_id ?? ai?.categoryId ?? null) || guessCategory(`${merchant ?? ""} ${description ?? ""} ${raw ?? ""}`, categories, kind);
   // Ingreso sin categoría clara (p. ej. "Te enviaron $1 por Bre-B") → "Ingreso extra", así queda completo
   if (!category_id && type === "income") {
     category_id = categories.find((c) => c.kind === "income" && c.name === "Ingreso extra")?.id ?? null;
@@ -474,7 +512,8 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   }
 
   // Pago a una deuda a cuotas: se marca la cuota correspondiente
-  const installment_plan_id = type === "debt_payment" && ownTarget ? await planFor(db, userId, ownTarget.id, amount) : null;
+  const installment_plan_id =
+    type === "debt_payment" && ownTarget ? (ai?.planId ?? (await planFor(db, userId, ownTarget.id, amount))) : null;
 
   // Record<string, unknown> para poder agregar columnas opcionales sin que el tipado de Supabase lo rechace.
   const row: Record<string, unknown> = {
@@ -496,6 +535,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
   const full: Record<string, unknown> = { ...row };
   if (walletCard) full.wallet_card = walletCard;
   if (clientId) full.client_id = clientId;
+  if (ai?.note) full.ai_note = ai.note;
   let { data, error } = await db.from("transactions").insert(full).select("id").single();
   if (error && (walletCard || clientId)) {
     ({ data, error } = await db.from("transactions").insert(row).select("id").single());
@@ -515,6 +555,10 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
       }
     );
   }
+  // Pago fijo reconocido por el agente: queda marcado como pagado en su periodo
+  if (ai?.bill && type === "expense") {
+    await db.from("bill_payments").insert({ user_id: userId, bill_id: ai.bill.id, period: ai.bill.period, amount, transaction_id: data.id });
+  }
   // Pago de deuda: si la tarjeta ya había avisado "recibimos tu pago", ese pendiente se cierra
   if (type === "debt_payment" && ownTarget) {
     const from = new Date(occurred_at.getTime() - DEDUPE_MINUTES * 3 * 60_000).toISOString();
@@ -529,7 +573,7 @@ export async function ingest(db: SupabaseClient, userId: string, p: IngestPayloa
       .gte("occurred_at", from)
       .lte("occurred_at", to);
   }
-  const label = type === "income" ? t.ingest.income : t.ingest.expense;
+  const label = ai?.bill ? t.ingest.billPaid : type === "income" ? t.ingest.income : t.ingest.expense;
   const message =
     type === "debt_payment" && ownTarget
       ? t.ingest.paidDebt(formatCOP(amount), account.name, ownTarget.name)
@@ -683,4 +727,54 @@ function parseDate(s?: string) {
   if (!s) return null;
   const d = new Date(s);
   return Number.isNaN(d.getTime()) || Math.abs(Date.now() - d.getTime()) > 1000 * 60 * 60 * 24 * 40 ? null : d;
+}
+
+/**
+ * El agente reconoció que el aviso es la otra mitad (o un repetido) de un movimiento ya registrado.
+ * Se actualiza ese movimiento en vez de crear otro.
+ */
+async function mergeWithExisting(
+  db: SupabaseClient,
+  userId: string,
+  ai: AgentResult,
+  accounts: Account[],
+  t: ReturnType<typeof getDict>,
+): Promise<IngestResult | null> {
+  const m = ai.mergeWith!;
+  const amount = ai.amount ?? m.amount;
+  if (ai.mergeAs === "duplicado" || m.type === "transfer" || m.type === "debt_payment") {
+    return { ok: true, status: 200, duplicate: true, id: m.id, message: t.ingest.duplicate(formatCOP(amount)) };
+  }
+  // ¿De dónde sale y a dónde llega? Lo que ya estaba registrado dice una mitad; el aviso nuevo, la otra.
+  let fromId: string | undefined;
+  let toId: string | undefined;
+  if (m.type === "expense") {
+    fromId = m.account_id;
+    toId = ai.target?.id ?? (ai.account?.id !== m.account_id ? ai.account?.id : undefined);
+  } else if (m.type === "income") {
+    toId = m.account_id;
+    fromId = ai.account?.id !== m.account_id ? ai.account?.id : undefined;
+  }
+  const from = accounts.find((a) => a.id === fromId);
+  const to = accounts.find((a) => a.id === toId);
+  if (!from || !to || from.id === to.id) return null;
+  const asDebt = ai.mergeAs === "pagar_deuda" || isDebt(to.type);
+  if (asDebt && !isDebt(to.type)) return null;
+  if (!asDebt && (isDebt(from.type) || isDebt(to.type))) return null;
+  const { error } = await db
+    .from("transactions")
+    .update({
+      type: asDebt ? "debt_payment" : "transfer",
+      account_id: from.id,
+      to_account_id: to.id,
+      installment_plan_id: asDebt ? ai.planId : null,
+      category_id: null,
+      merchant: null,
+      needs_review: false,
+    })
+    .eq("id", m.id)
+    .eq("user_id", userId);
+  if (error) return null;
+  const a = formatCOP(Number(amount) || 0);
+  return { ok: true, status: 200, id: m.id, message: asDebt ? t.ingest.paidDebt(a, from.name, to.name) : t.ingest.moved(a, from.name, to.name) };
 }

@@ -91,6 +91,11 @@ export default function Privacidad() {
           cuánto te queda para gastar.
         </li>
         <li>Leer el texto de los avisos que tú envías para convertirlo en movimientos.</li>
+        <li>
+          Si tienes activado el <strong>Asistente con IA</strong>, interpretar esos avisos con un modelo de inteligencia artificial para
+          decidir si son un gasto, un ingreso, un movimiento entre tus cuentas, el pago de una deuda o de un pago fijo, y evitar
+          duplicados. Puedes apagarlo cuando quieras en <em>Ajustes</em>; en ese caso Pila usa solo reglas automáticas.
+        </li>
         <li>Enviarte notificaciones que tú activas (registro de un movimiento, recordatorios de pagos, alertas de presupuesto).</li>
         <li>Darte soporte, atender tus peticiones y mejorar el funcionamiento de la app (corrección de errores).</li>
         <li>Cumplir obligaciones legales y atender requerimientos de autoridades competentes.</li>
@@ -119,6 +124,14 @@ export default function Privacidad() {
         </li>
         <li>
           <strong>Google</strong>: inicio de sesión con tu cuenta de Google.
+        </li>
+        <li>
+          <strong>Proveedor de inteligencia artificial</strong>, solo si el Asistente con IA está activado. Actualmente es{" "}
+          <strong>Groq</strong> (con modelos abiertos como gpt-oss) y, solo cuando su cupo gratis se agota, uno de estos respaldos:
+          GitHub Models (Microsoft), Cerebras, Mistral u OpenRouter. Recibe el texto del aviso y un resumen de tu cuenta en Pila (nombres
+          y tipos de tus cuentas, últimos 4 dígitos si los registraste, categorías, pagos fijos y cuotas pendientes y movimientos de
+          las últimas horas) para devolver una decisión. No recibe tu correo, tu salario ni tus saldos. Se usan configurados para que no
+          entrenen modelos con estos datos.
         </li>
         <li>
           <strong>Apple, Google y Mozilla</strong>: servicios de notificaciones push de tu dispositivo o navegador, que solo reciben el

@@ -46,7 +46,7 @@ export const INSTITUTION_HINTS: Record<string, RegExp> = {
 };
 
 const INCOME_WORDS =
-  /(recibiste|te (envi|lleg|consign)|abono|consignaci[oó]n|n[oó]mina|pago de n[oó]mina|dep[oó]sito|reembolso|devoluci[oó]n|ingreso)/i;
+  /(recibiste|recibid[ao]|te ha (enviado|transferido|consignado|abonado)|te (envi|lleg|consign)|abono|consignaci[oó]n|n[oó]mina|pago de n[oó]mina|dep[oó]sito|reembolso|devoluci[oó]n|ingreso)/i;
 const EXPENSE_WORDS =
   /(compra|compraste|pagaste|pago|pag[oó]|transferiste|transferencia|enviaste|env[ií]o|retiro|retiraste|d[eé]bito|cargo|avance)/i;
 

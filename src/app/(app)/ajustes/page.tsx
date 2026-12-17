@@ -11,6 +11,8 @@ import { loadCore, loadWalletCards } from "@/lib/data";
 import { LanguageSwitch } from "./language-switch";
 import { ProfileForm } from "./profile-form";
 import { TusDatos } from "./tus-datos";
+import { AiToggle } from "./ai-toggle";
+import { aiAvailable } from "@/lib/ai/agent";
 import { formatDateTime } from "@/lib/dates";
 
 export async function generateMetadata() {
@@ -88,6 +90,10 @@ export default async function Ajustes() {
             );
           })}
         </ul>
+      </Card>
+
+      <Card className="p-2">
+        <AiToggle initial={(profile as { ai_enabled?: boolean }).ai_enabled !== false} available={aiAvailable()} />
       </Card>
 
       <Card>

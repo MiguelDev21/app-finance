@@ -415,6 +415,14 @@ export const en: Dict = {
     institutions: "Your banks and wallets",
     institutionsSub: "How closely Pila should track each one",
     signOut: "Sign out",
+    ai: {
+      title: "AI assistant",
+      on: "On: understands your bank alerts and files them where they belong (between your accounts, debt payments, fixed bills).",
+      off: "Off: Pila only uses its rules to read alerts.",
+      noKey: "The AI key isn't set on the server (GROQ_API_KEY). Rules are used meanwhile.",
+      privacy:
+        "To decide, the assistant receives the alert text and a summary of your account (account names, fixed bills, debts and recent transactions). It's processed by the AI provider (Groq, or a fallback if it runs out) and isn't used to train models.",
+    },
     data: {
       title: "Your data",
       sub: "Your information is yours: view, download or delete it anytime.",
@@ -705,6 +713,7 @@ export const en: Dict = {
     emptyText: "The message text didn't arrive. That's normal if you ran it by hand: the automation sends it when the SMS arrives.",
     moved: (amount: string, from: string, to: string) => `Moved ${amount} · ${from} → ${to}`,
     duplicate: (a: string) => `Already logged: ${a}`,
+    billPaid: "Fixed bill",
     paidDebt: (amount: string, from: string, to: string) => `Debt payment ${amount} · ${from} → ${to}`,
     cardPaidPending: (card: string) => `Payment to ${card}: which account did you pay from?`,
     noAccount: "Create an account in Pila first",

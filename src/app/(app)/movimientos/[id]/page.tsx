@@ -28,6 +28,7 @@ export default async function MovimientoDetalle({ params }: { params: Promise<{ 
         <Card className="bg-surface-2 text-sm">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t.tx.original}</p>
           <p className="whitespace-pre-wrap break-words">{data.raw}</p>
+          {data.ai_note && <p className="mt-2 border-t border-border pt-2 text-xs text-muted">✨ {data.ai_note}</p>}
         </Card>
       )}
       <Card>

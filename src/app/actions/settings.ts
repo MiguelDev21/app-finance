@@ -171,3 +171,12 @@ export async function testMessage(_: ActionState, fd: FormData): Promise<ActionS
       .join("\n"),
   };
 }
+
+/** Asistente con IA (lee los avisos del banco con el contexto de tu cuenta). Columna de la migración 0013. */
+export async function setAiEnabled(on: boolean): Promise<{ ok: boolean; error?: string }> {
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase.from("profiles").update({ ai_enabled: on }).eq("id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/ajustes");
+  return { ok: true };
+}

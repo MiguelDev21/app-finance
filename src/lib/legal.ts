@@ -7,6 +7,6 @@ export const LEGAL = {
   telefono: "3132140833", // teléfono de contacto (opcional pero recomendado por el Decreto 1377)
   sitio: "app-finance-seven-sooty.vercel.app",
   /** Cambia la versión (y la fecha) si cambias la política: a todos se les vuelve a pedir que acepten. */
-  version: "2026-12-04",
-  vigenteDesde: "4 de diciembre de 2026",
+  version: "2026-12-16",
+  vigenteDesde: "16 de diciembre de 2026",
 };

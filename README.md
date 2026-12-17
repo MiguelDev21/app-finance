@@ -190,7 +190,7 @@ npm run dev                  # → http://localhost:3000
 ```
 
 1. Crea un proyecto en **[Supabase](https://supabase.com)**.
-2. En **SQL Editor** ejecuta, en orden, las migraciones de `supabase/migrations`, de `0001_init.sql` a `0012_aceptacion_terminos.sql` (incluye efectivo, inversiones y frecuencias, la categoría Transferencias, tiempo real, palabras clave, cargos de tarjeta y el registro de aceptación de la política de datos).
+2. En **SQL Editor** ejecuta, en orden, las migraciones de `supabase/migrations`, de `0001_init.sql` a `0013_agente_ia.sql` (incluye efectivo, inversiones y frecuencias, la categoría Transferencias, tiempo real, palabras clave, cargos de tarjeta y el registro de aceptación de la política de datos).
 3. Activa **Google** en *Authentication → Providers* (opcional: el enlace por correo funciona sin configurar nada).
 4. Despliega en **[Vercel](https://vercel.com)** con las mismas variables. Los recordatorios y los cargos de tarjeta corren con un cron diario (`vercel.json`).
 
@@ -209,6 +209,7 @@ npm run dev                  # → http://localhost:3000
 | `VAPID_PRIVATE_KEY` | Generada con el mismo comando | 🔒 **Nunca** |
 | `VAPID_SUBJECT` | `mailto:tu-correo@…` | ✅ |
 | `CRON_SECRET` | Texto largo aleatorio (recordatorios y cargos de tarjeta) | 🔒 **Nunca** |
+| `GROQ_API_KEY` | [console.groq.com/keys](https://console.groq.com/keys) (plan gratis). Activa el **Asistente con IA** que interpreta los avisos (opcional). Respaldos opcionales en cadena: `GITHUB_MODELS_TOKEN`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY` (ver `.env.example`) | 🔒 **Nunca** |
 | `NEXT_PUBLIC_SHORTCUT_*_URL` | Enlaces de iCloud de los atajos listos: `WALLET`, `SIRI`, `SMS`, `NOTIF`, `RECEIPT`, `FLUSH` (opcionales) | ✅ |
 
 ### 📲 Instalar en el celular

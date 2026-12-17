@@ -34,6 +34,7 @@ export default async function Aceptar({ searchParams }: { searchParams: Promise<
           ["🔒", "No pide claves de tus bancos ni datos de tus tarjetas, y no se conecta a tus cuentas."],
           ["📲", "Solo recibe el texto de los avisos que tú decides enviar desde tus atajos, para registrar tus movimientos."],
           ["🙅", "No vende ni comparte tus datos para publicidad."],
+          ["✨", "Un asistente con IA (Groq y otros proveedores de respaldo) ayuda a clasificar los avisos de tus bancos. Lo puedes apagar en Ajustes."],
           ["🗑️", "Puedes descargar tus datos o eliminar tu cuenta cuando quieras, desde Ajustes."],
           ["☁️", "Tus datos se guardan con proveedores como Supabase y Vercel, que pueden tener servidores fuera de Colombia."],
         ].map(([icono, texto]) => (
